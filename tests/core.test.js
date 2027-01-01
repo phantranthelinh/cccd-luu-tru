@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseQr, parseOcr, agree, check, normalizeGuest, todayInBangkok } from '../web/core.js';
+import { parseQr, parseOcr, agree, check, normalizeGuest, todayInBangkok, toPicker, fromPicker } from '../web/core.js';
 
 const QR = '001190001234|012345678|Trần Thị Mẫu|05031990|Nữ|Số 1, Phường Mẫu, Hà Nội|01012022';
 
@@ -76,6 +76,11 @@ test('địa chỉ không bắt buộc', () => assert.deepEqual(check({ ...ok, p
 test('ngày đi dự kiến không bắt buộc, nhưng đã điền thì phải đúng và không trước ngày đến', () => {
   const g = depart => check(normalizeGuest({ name: 'Khách Mẫu', dob: '05/03/1991', gender: 'M - Nam', id: '001091001234', room: '1', arrive: '01/01/2027', depart })).errors.depart;
   for (const ok of ['', undefined, '1/1/2027', '03/01/2027']) assert.equal(g(ok), undefined);
-  assert.match(g('31/02/2027'), /đúng dạng/); assert.match(g('31/12/2026'), /trước ngày đến/);
+  assert.match(g('31/02/2027'), /chưa đúng/); assert.match(g('31/12/2026'), /trước ngày đến/);
   assert.equal(normalizeGuest({ depart: '3-1-2027' }).depart, '03/01/2027');
+});
+test('ô chọn ngày: đổi qua lại giữa ngày/tháng/năm và năm-tháng-ngày', () => {
+  assert.equal(toPicker('05/03/1991'), '1991-03-05'); assert.equal(fromPicker('1991-03-05'), '05/03/1991');
+  for (const t of ['', undefined, '31/02/1990', '32/13/1990', '05/03']) assert.equal(toPicker(t), '', t);
+  assert.equal(fromPicker(''), '');
 });

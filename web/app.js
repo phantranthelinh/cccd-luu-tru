@@ -1,12 +1,13 @@
-import { parseQr, parseOcr, agree, check, normalizeGuest, todayInBangkok } from './core.js';
+import { parseQr, parseOcr, agree, check, normalizeGuest, todayInBangkok, toPicker, fromPicker } from './core.js';
 import { findQr } from './image.js';
 import { makeWorkbook } from './workbook.js';
 import { suggestAddress } from './address.js';
 import { readSide, canPair, samePerson, combine } from './pair.js';
 import { makeSheet, lockUrl, unlockUrl } from './sheet.js';
+import { searchable } from './pick.js';
 import lock from './lock.js';
 
-const $ = id => document.getElementById(id), FIELDS = ['name', 'room', 'id', 'dob', 'gender', 'arrive', 'depart', 'province', 'ward', 'detail'], KEY = 'cccd-luu-tru-1';
+const $ = id => document.getElementById(id), FIELDS = ['name', 'room', 'id', 'dob', 'gender', 'arrive', 'depart', 'province', 'ward', 'detail'], DATES = ['dob', 'arrive', 'depart'], KEY = 'cccd-luu-tru-1';
 const bytesOf = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 const toB64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768)); return btoa(s); };
 const workbook = makeWorkbook(fflate);
@@ -29,6 +30,15 @@ if (lock && localStorage.getItem(KEY + '-mo') !== lock.data) {
   }));
 }
 document.body.removeAttribute('data-locked');
+
+// Đọc và ghi ô nhập. Ngày trong khách luôn là ngày/tháng/năm, chỉ riêng ô chọn ngày dùng dạng khác.
+const get = f => DATES.includes(f) ? fromPicker($(f).value) : $(f).value, put = (f, v) => { $(f).value = DATES.includes(f) ? toPicker(v) : v || ''; spell(f); };
+// Ô ngày xếp ngày, tháng theo cài đặt của từng máy mà trang không biết được, nên ngày dễ lẫn (05/03 hay 03/05) thì ghi thêm bằng chữ.
+function spell(f) {
+  if (!DATES.includes(f)) return;
+  const [day, month] = get(f).split('/').map(Number), note = $(f).parentElement.querySelector('.spell') || document.createElement('span');
+  note.className = 'spell'; note.textContent = month && day <= 12 && day !== month ? `ngày ${day} tháng ${month}` : ''; $(f).after(note);
+}
 
 const nameOf = v => (v || '').slice((v || '').indexOf(' - ') + 1).replace(/^-\s*/, '').trim();
 // Báo tin ở khung chụp (status) hoặc khung danh sách (saved). kind: ok, bad, busy; kèm một nút nếu cần.
@@ -78,6 +88,7 @@ function fillWards() {
   }));
   $('ward').disabled = !p;
 }
+for (const id of ['province', 'ward']) searchable($(id));
 // Dòng báo dưới các ô địa chỉ: đang điền địa chỉ sau sáp nhập hay địa chỉ đúng như trên thẻ.
 function showPrinted(d) {
   const box = $('printed'), s = d.suggested || {}, title = document.createElement('b'), choices = !d.ward && s.choices || [];
@@ -166,7 +177,7 @@ phone.addEventListener('change', () => { arrange(); showWarnings(); }); arrange(
 function fillForm(draft) {
   const d = draft || { arrive: todayInBangkok() }, edit = draft?.source === 'edit';
   fillProvinces(); $('province').value = d.province || ''; fillWards(); showPrinted(d);
-  for (const f of FIELDS) { $(f).value = d[f] || ''; showError(f, ''); }
+  for (const f of FIELDS) { put(f, d[f]); showError(f, ''); }
   $('title').textContent = edit ? 'Sửa khách' : 'Kiểm tra và thêm'; $('skiptext').textContent = edit ? 'Hủy sửa' : 'Xóa trống';
   $('source').textContent = SOURCE[d.source] || ''; $('source').classList.toggle('careful', ['ocr', 'two', 'none'].includes(d.source));
   $('review').dataset.on = draft ? '1' : ''; confirmed = ''; thumbs(); showWarnings();
@@ -175,6 +186,7 @@ function fillForm(draft) {
 function review(draft, kept = {}) {
   if (draft.source !== 'edit' && !draft.ownDate) draft = { ...draft, arrive: todayInBangkok() };
   if (draft.address && !draft.suggested) { const a = suggestAddress(draft.address, lists, draft.issued); draft = { ...draft, province: a.province, ward: a.ward, detail: a.detail, suggested: a, address: ['ocr', 'two'].includes(draft.source) && !a.province ? '' : draft.address }; }
+  draft = { ...draft, dob: fromPicker(toPicker(draft.dob)) }; // nhận dạng chữ có thể ra ngày không có thật, ô ngày không hiện được
   draft = { ...draft, shown: Object.fromEntries(FIELDS.map(f => [f, draft[f] || ''])), ...kept };
   state.draft = draft; persist(); render(); fillForm(draft);
   if (!desktop()) $($('thumbs').hidden ? 'review' : 'thumbs').scrollIntoView({ block: 'start' });
@@ -182,13 +194,19 @@ function review(draft, kept = {}) {
 }
 function emptyForm() { state.draft = null; current = []; answer?.(false); persist(); fillForm(null); render(); next(); }
 
-const formValue = () => Object.fromEntries(FIELDS.map(f => [f, $(f).value]));
+const formValue = () => Object.fromEntries(FIELDS.map(f => [f, get(f)]));
 function warningsFor(g) {
   const w = check(g).warnings;
   if (g.id && state.guests.some(x => x.id === g.id)) w.push('Số CCCD này đã có trong danh sách.');
   const old = g.id && existing.find(x => x.id === g.id);
   if (old) w.push(`Số CCCD này đã có trong file, dòng ${old.row}.`);
   return w;
+}
+// Ngày gõ dở thì ô ngày trả về rỗng như chưa nhập, phải hỏi riêng để không lặng lẽ bỏ mất ngày đi.
+function errorsOf(g) {
+  const { errors } = check(g);
+  for (const f of DATES) if ($(f).validity.badInput) errors[f] = 'Ngày chưa đủ hoặc không có thật';
+  return errors;
 }
 function showWarnings() {
   const w = warningsFor(normalizeGuest(formValue()));
@@ -201,20 +219,22 @@ $('review').addEventListener('input', e => {
   if (e.target.id === 'province') fillWards();
   const d = state.draft || { source: 'manual' };
   state.draft = { ...d, ...formValue(), ownDate: d.ownDate || e.target.id === 'arrive' };
-  $('review').dataset.on = '1'; confirmed = ''; persist(); showError(e.target.id, ''); showWarnings();
+  $('review').dataset.on = '1'; confirmed = ''; persist(); showError(e.target.id, ''); spell(e.target.id); showWarnings();
   if (['province', 'ward'].includes(e.target.id)) showPrinted(state.draft);
 });
 $('review').addEventListener('change', e => {
-  if (['dob', 'arrive', 'depart'].includes(e.target.id)) e.target.value = normalizeGuest(formValue())[e.target.id]; // bàn phím số không có dấu /, gõ 05031991 cũng được
-  if (e.target.value) showError(e.target.id, check(normalizeGuest(formValue())).errors[e.target.id]); });
+  if (e.target.value && !DATES.includes(e.target.id)) showError(e.target.id, errorsOf(normalizeGuest(formValue()))[e.target.id]); });
+// Ô ngày báo thay đổi sau từng chữ số của năm, nên chờ rời ô mới kiểm tra.
+$('review').addEventListener('focusout', e => {
+  const f = e.target.id; if (DATES.includes(f) && ($(f).value || $(f).validity.badInput)) showError(f, errorsOf(normalizeGuest(formValue()))[f]); });
 $('review').addEventListener('submit', e => {
   e.preventDefault();
   const d = state.draft || { source: 'manual' };
-  if (d.source !== 'edit' && !d.ownDate) $('arrive').value = todayInBangkok(); // qua nửa đêm thì lấy ngày mới
-  const g = { ...normalizeGuest(formValue()), key: d.original?.key || crypto.randomUUID() }, { errors } = check(g);
+  if (d.source !== 'edit' && !d.ownDate) put('arrive', todayInBangkok()); // qua nửa đêm thì lấy ngày mới
+  const g = { ...normalizeGuest(formValue()), key: d.original?.key || crypto.randomUUID() }, errors = errorsOf(g);
   for (const f of FIELDS) showError(f, errors[f]);
   if (Object.keys(errors).length) return $(FIELDS.find(f => errors[f])).focus();
-  for (const f of FIELDS) $(f).value = g[f];
+  for (const f of FIELDS) put(f, g[f]);
   const w = showWarnings();
   if (w.length && confirmed !== w.join()) { confirmed = w.join(); showWarnings(); if (phone.matches) $('review').scrollIntoView({ block: 'start' }); return; }
   state.guests.splice(d.at ?? state.guests.length, 0, g); sheet.put(g);
