@@ -9,11 +9,10 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Khai lưu trú">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141d33">
+<meta name="theme-color" content="#ffffff">
 <meta name="claude:search" content="Công cụ nhập danh sách khai báo lưu trú từ ảnh thẻ căn cước. Người dùng dán hoặc chụp thẻ, kiểm tra họ tên, ngày sinh, số CCCD, số phòng, địa chỉ, thêm vào danh sách rồi tải file Excel. Giao diện trắng và xanh navy, khung nhập bên trái, danh sách bên phải. Tên khác: quét CCCD, nhập khách lưu trú.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=5da94230">
+<link rel="stylesheet" href="style.css?v=f91b6a96">
 <script type="importmap">{"imports":{"./address.js":"./address.js?v=4dbd151e","./core.js":"./core.js?v=eb102798","./image.js":"./image.js?v=43085b80","./lock.js":"./lock.js?v=9103b944","./pair.js":"./pair.js?v=1805b18e","./sheet.js":"./sheet.js?v=4f6068ea","./workbook.js":"./workbook.js?v=ffff1a5c"}}</script>
 </head>
 <body data-locked>
@@ -45,7 +44,7 @@
       <h2><b>1</b>Dán ảnh CCCD</h2>
       <div class="drop">
         <div id="paste" contenteditable="true" role="textbox" aria-label="Ô dán ảnh CCCD" spellcheck="false" data-hint="Bấm vào đây rồi nhấn Ctrl+V" data-touch="Hoặc nhấn giữ ở đây rồi chọn Dán"></div>
-        <label class="btn" for="shoot" id="shootbtn"><svg aria-hidden="true"><use href="#i-camera"/></svg>Chụp<span class="wide"> CCCD</span></label>
+        <label class="btn" for="shoot" id="shootbtn"><svg aria-hidden="true"><use href="#i-camera"/></svg><span>Chụp<span class="wide"> CCCD</span></span></label>
         <input id="shoot" class="file" type="file" accept="image/*" capture="environment">
         <label class="btn" for="pick"><svg aria-hidden="true"><use href="#i-image"/></svg><span class="wide">Chọn ảnh</span><span class="narrow">Ảnh</span></label>
         <input id="pick" class="file" type="file" accept="image/*" multiple>
