@@ -1,5 +1,5 @@
 /**
- * Nhận khách từ trang "Chụp CCCD vào Excel" và ghi vào Google Sheet này.
+ * Nhận khách từ trang "Khai báo lưu trú" và ghi vào Google Sheet này.
  * Chỉ ghi, không cho đọc danh sách ra ngoài. Chỉ đụng tới đúng file Sheet này.
  * @OnlyCurrentDoc
  */
@@ -8,7 +8,7 @@ const TIEU_DE = ['STT', 'HỌ TÊN', 'NGÀY SINH', 'GIỚI TÍNH', 'QUỐC TỊC
   'TỈNH/ THÀNH PHỐ', 'PHƯỜNG/ XÃ/ ĐẶC KHU', 'ĐỊA CHỈ CHI TIẾT', 'NGÀY ĐẾN', 'NGÀY ĐI DỰ KIẾN', 'SỐ PHÒNG/ KHOA', 'LÝ DO CƯ TRÚ', 'NHẬP LÝ DO', 'GHI CHÚ', 'MÃ (không sửa)'];
 
 function doGet() {
-  return ContentService.createTextOutput('Đã cài đúng. Hãy chép đường dẫn của trang này và dán vào trang Chụp CCCD vào Excel.');
+  return ContentService.createTextOutput('Đã cài đúng. Hãy chép đường dẫn của trang này và dán vào trang Khai báo lưu trú.');
 }
 
 function doPost(e) {

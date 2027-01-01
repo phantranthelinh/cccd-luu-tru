@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chụp CCCD vào Excel</title>
+<title>Khai báo lưu trú</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="CCCD Excel">
+<meta name="apple-mobile-web-app-title" content="Khai lưu trú">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141d33">
 <meta name="claude:search" content="Công cụ nhập danh sách khai báo lưu trú từ ảnh thẻ căn cước. Người dùng dán hoặc chụp thẻ, kiểm tra họ tên, ngày sinh, số CCCD, số phòng, địa chỉ, thêm vào danh sách rồi tải file Excel. Giao diện trắng và xanh navy, khung nhập bên trái, danh sách bên phải. Tên khác: quét CCCD, nhập khách lưu trú.">
@@ -18,7 +18,7 @@
 </head>
 <body data-locked>
 <form id="gate" hidden>
-  <h1>Chụp CCCD vào Excel</h1>
+  <h1>Khai báo lưu trú</h1>
   <label for="gatepass">Mã PIN 6 số</label>
   <input id="gatepass" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" aria-describedby="gatenote">
   <p id="gatenote" role="alert"></p>
@@ -33,7 +33,7 @@
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6M10 11v6M14 11v6"/></symbol>
 </svg>
 <header>
-  <div><h1>Chụp CCCD vào Excel</h1><p id="base"></p></div>
+  <div><h1>Khai báo lưu trú</h1><p id="base"></p></div>
   <button class="main" id="save" type="button"><svg aria-hidden="true"><use href="#i-down"/></svg><span id="savetext">Tải file Excel</span></button>
 </header>
 <main>

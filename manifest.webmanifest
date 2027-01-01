@@ -1,6 +1,6 @@
 {
-  "name": "Chụp CCCD vào Excel",
-  "short_name": "CCCD Excel",
+  "name": "Khai báo lưu trú",
+  "short_name": "Khai lưu trú",
   "lang": "vi",
   "start_url": "./",
   "scope": "./",
