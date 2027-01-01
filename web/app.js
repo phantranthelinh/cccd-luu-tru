@@ -417,7 +417,7 @@ $('resend').onclick = () => sheet.flush();
 addEventListener('online', () => sheet.flush());
 setInterval(() => { if (!$('resend').hidden) sheet.flush(); }, 60000);
 let code = '';
-$('setup').addEventListener('toggle', async () => { try { code ||= await (await fetch('google-sheet.txt')).text(); } catch (e) { console.error(e); } });
+$('setup').addEventListener('toggle', async () => { try { code ||= await (await fetch('google-sheet.txt', { cache: 'no-cache' })).text(); } catch (e) { console.error(e); } });
 $('copycode').onclick = async () => {
   try { if (!code) throw new Error('Chưa tải được mã'); await navigator.clipboard.writeText(code); say('setupnote', 'Đã chép mã. Dán vào Apps Script.', 'ok'); }
   catch (e) { console.error(e); open('google-sheet.txt'); say('setupnote', 'Không tự chép được. Hãy chép hết chữ ở trang vừa mở.', 'bad'); }
