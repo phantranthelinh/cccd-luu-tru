@@ -6,7 +6,7 @@ import { makeWorkbook } from '../web/workbook.js';
 
 const wb = makeWorkbook({ unzipSync, zipSync, strFromU8, strToU8 });
 const template = () => new Uint8Array(fs.readFileSync(new URL('./fixtures/mau.xlsx', import.meta.url)));
-const person = (n) => ({ name: `KHÁCH MẪU <${n}> & CO`, dob: '05/03/1990', gender: 'F - Nữ', id: String(1190000000 + n).padStart(12, '0'), arrive: '01/01/2027', room: `P${n}`, province: '823 - Cà Mau', ward: '823931867 - Xã Phước Long', detail: `Ấp ${n}` });
+const person = (n) => ({ name: `KHÁCH MẪU <${n}> & CO`, dob: '05/03/1990', gender: 'F - Nữ', id: String(1190000000 + n).padStart(12, '0'), arrive: '01/01/2027', depart: '03/01/2027', room: `P${n}`, province: '823 - Cà Mau', ward: '823931867 - Xã Phước Long', detail: `Ấp ${n}` });
 const many = (n) => Array.from({ length: n }, (_, i) => person(i));
 const SHEET = 'xl/worksheets/sheet1.xml', STR = 'xl/sharedStrings.xml';
 
@@ -53,6 +53,13 @@ test('ô ngày đến có định dạng chữ như cột, không lấy màu c�
   const xml = strFromU8(unzipSync(wb.fill(template(), many(2)))[SHEET]);
   for (const r of [5, 6]) assert.match(xml, new RegExp(`<c r="N${r}" s="9" t="s">`));
   assert.match(xml, /<c r="N4" s="11"/);
+});
+
+test('ngày đi dự kiến ghi vào cột O dạng chữ, để trống thì không ghi', () => {
+  const out = wb.fill(template(), [person(1), { ...person(2), depart: '' }, { ...person(3), depart: undefined }]);
+  assert.equal(wb.cells(out, 5).O, '03/01/2027');
+  for (const r of [6, 7]) assert.ok(!wb.cells(out, r).O);
+  assert.match(strFromU8(unzipSync(out)[SHEET]), /<c r="O5" s="9" t="s">/);
 });
 
 test('số phòng ghi vào cột P, để trống thì không ghi', () => {

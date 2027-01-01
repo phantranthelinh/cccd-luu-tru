@@ -38,7 +38,7 @@ test('không đọc được gì thì các ô trống', () => {
   assert.deepEqual(parseOcr('#### ???'), { name: '', dob: '', gender: '', id: '', address: '' });
 });
 
-const ok = { name: 'TRẦN THỊ MẪU', dob: '05/03/1990', gender: 'F - Nữ', id: '001190001234', arrive: '31/12/2026', room: '205A', province: '101 - TP. Hà Nội', ward: '', detail: 'Số 1' };
+const ok = { name: 'TRẦN THỊ MẪU', dob: '05/03/1990', gender: 'F - Nữ', id: '001190001234', arrive: '31/12/2026', depart: '', room: '205A', province: '101 - TP. Hà Nội', ward: '', detail: 'Số 1' };
 test('thông tin khớp thì không báo gì', () => assert.deepEqual(check(ok), { errors: {}, warnings: [] }));
 test('thiếu hoặc sai định dạng là lỗi của đúng ô đó', () => {
   const e = check({ name: '', dob: '31/02/1990', gender: '', id: '00119000123', arrive: '31/02/2026', room: ' ' }).errors;
@@ -72,3 +72,10 @@ test('ngày đến mặc định theo giờ Bangkok, không theo giờ của má
 test('ngày đến ở tương lai vẫn hợp lệ', () => assert.deepEqual(check({ ...ok, arrive: '01/01/2099' }).errors, {}));
 test('số phòng/khoa là bắt buộc', () => assert.deepEqual(Object.keys(check({ ...ok, room: '' }).errors), ['room']));
 test('địa chỉ không bắt buộc', () => assert.deepEqual(check({ ...ok, province: '', ward: '', detail: '' }).errors, {}));
+
+test('ngày đi dự kiến không bắt buộc, nhưng đã điền thì phải đúng và không trước ngày đến', () => {
+  const g = depart => check(normalizeGuest({ name: 'Khách Mẫu', dob: '05/03/1991', gender: 'M - Nam', id: '001091001234', room: '1', arrive: '01/01/2027', depart })).errors.depart;
+  for (const ok of ['', undefined, '1/1/2027', '03/01/2027']) assert.equal(g(ok), undefined);
+  assert.match(g('31/02/2027'), /đúng dạng/); assert.match(g('31/12/2026'), /trước ngày đến/);
+  assert.equal(normalizeGuest({ depart: '3-1-2027' }).depart, '03/01/2027');
+});

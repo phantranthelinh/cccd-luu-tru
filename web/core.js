@@ -4,7 +4,7 @@ const cleanName = s => s.normalize('NFC').replace(/\s+/g, ' ').trim().toLocaleUp
 const FEMALE = 'F - Nữ', MALE = 'M - Nam';
 
 // Chữ số thứ 4 của số CCCD: chẵn là nam, lẻ là nữ; cứ hai số là một thế kỷ, bắt đầu từ 19xx.
-function fromId(id) {
+export function fromId(id) {
   const c = +id[3];
   return { gender: c % 2 ? FEMALE : MALE, year: 1900 + Math.floor(c / 2) * 100 + +id.slice(4, 6) };
 }
@@ -53,6 +53,7 @@ export function normalizeGuest(g) {
     gender: g.gender || '',
     id: (g.id || '').replace(/[\s.]/g, ''),
     arrive: cleanDate(g.arrive),
+    depart: cleanDate(g.depart),
     room: (g.room || '').trim(),
     province: g.province || '',
     ward: g.province ? g.ward || '' : '',
@@ -69,8 +70,10 @@ function parseDate(s) {
 
 // errors: chưa lưu được. warnings: lưu được nhưng cần nhìn lại thẻ.
 export function check(g) {
-  const errors = {}, warnings = [], born = parseDate(g.dob);
-  if (!parseDate(g.arrive)) errors.arrive = 'Ngày đến cần đúng dạng ngày/tháng/năm';
+  const errors = {}, warnings = [], born = parseDate(g.dob), arrive = parseDate(g.arrive), depart = parseDate(g.depart || '');
+  if (!arrive) errors.arrive = 'Ngày đến cần đúng dạng ngày/tháng/năm';
+  if (g.depart && !depart) errors.depart = 'Ngày đi cần đúng dạng ngày/tháng/năm';
+  else if (depart && arrive && depart < arrive) errors.depart = 'Ngày đi không được trước ngày đến';
   if (!g.name) errors.name = 'Chưa có họ tên';
   else if (/\d/.test(g.name)) errors.name = 'Họ tên không được có chữ số';
   if (!born) errors.dob = 'Ngày sinh cần đúng dạng ngày/tháng/năm';
