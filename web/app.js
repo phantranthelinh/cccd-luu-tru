@@ -17,14 +17,14 @@ const added = new Map(); // dấu vân tay ảnh -> số CCCD đã thêm
 try { state = { ...state, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch { return false; } };
 
-// ---- Mật khẩu vào trang, mỗi máy hỏi một lần. Đổi mật khẩu thì mã khóa đổi nên mọi máy phải nhập lại. ----
+// ---- Mã PIN vào trang, mỗi máy hỏi một lần. Đổi PIN thì mã khóa đổi nên mọi máy phải nhập lại. ----
 let gateUrl = '';
 if (lock && localStorage.getItem(KEY + '-mo') !== lock.data) {
   $('gate').hidden = false; $('gatepass').focus();
   await new Promise(ok => $('gate').addEventListener('submit', async e => {
     e.preventDefault(); const button = e.target.querySelector('button'); button.disabled = true; $('gatenote').textContent = '';
     gateUrl = await unlockUrl($('gatepass').value, lock); button.disabled = false; $('gatepass').value = '';
-    if (!gateUrl) { $('gatenote').textContent = 'Mật khẩu chưa đúng.'; return $('gatepass').focus(); }
+    if (!gateUrl) { $('gatenote').textContent = 'Mã PIN chưa đúng.'; return $('gatepass').focus(); }
     $('gate').hidden = true; ok();
   }));
 }
@@ -431,11 +431,11 @@ $('sheetform').addEventListener('submit', async e => {
 $('unlink').onclick = () => { sheet.disconnect(); say('setupnote', 'Đã ngắt kết nối. Khách đã ghi vẫn còn trong Google Sheet.', 'busy'); };
 $('lockform').addEventListener('submit', async e => {
   e.preventDefault(); const p = $('pass1').value;
-  if (p.length < 12) return say('setupnote', 'Mật khẩu cần ít nhất 12 ký tự.', 'bad');
-  if (p !== $('pass2').value) return say('setupnote', 'Hai lần nhập mật khẩu không giống nhau.', 'bad');
+  if (!/^\d{6}$/.test(p)) return say('setupnote', 'Mã PIN cần đúng 6 chữ số.', 'bad');
+  if (p !== $('pass2').value) return say('setupnote', 'Hai lần nhập mã PIN không giống nhau.', 'bad');
   $('lockcode').value = JSON.stringify(await lockUrl(p, sheet.url())); $('lockcode').hidden = false; $('lockcode').select();
   $('pass1').value = $('pass2').value = '';
-  say('setupnote', 'Đã tạo mã khóa. Chép mã trên và gửi cho người sửa trang. Không gửi kèm mật khẩu.', 'ok');
+  say('setupnote', 'Đã tạo mã khóa. Chép mã trên và gửi cho người sửa trang. Không gửi kèm mã PIN.', 'ok');
 });
 
 // ---- File Excel ----

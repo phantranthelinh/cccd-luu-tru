@@ -33,7 +33,8 @@ export function makeSheet({ post, load, save, show }) {
   };
 }
 
-// ---- Mật khẩu vào trang: đường dẫn Sheet được mã hóa bằng mật khẩu rồi mới đưa vào source ----
+// ---- Mã PIN vào trang: đường dẫn Sheet được mã hóa bằng PIN rồi mới đưa vào source.
+// PIN 6 số có thể bị dò ra, nên chỉ dựa vào nó để chặn người lạ dùng trang; đường dẫn lộ ra cũng chỉ ghi được, không đọc được Sheet. ----
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))), raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 async function keyFrom(password, salt, rounds) {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(password.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
