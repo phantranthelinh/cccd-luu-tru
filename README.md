@@ -4,6 +4,7 @@ Trang web đọc mã QR trên thẻ CCCD ngay trong trình duyệt và xuất da
 Ảnh và thông tin khách không được gửi đi đâu.
 
 - Trang web: thư mục `web/`, được đưa lên nhánh `gh-pages`.
+- Cài lên iPhone: mở trang bằng Safari, bấm Chia sẻ, chọn Thêm vào MH chính. Cần có mạng khi mở app.
 - Chạy kiểm tra: `npm install` rồi `npm test`.
 - Cập nhật thư viện và file mẫu: `node build-vendor.mjs`.
 

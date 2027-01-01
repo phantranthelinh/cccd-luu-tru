@@ -4,6 +4,7 @@ node_modules/
 *.jpg
 *.jpeg
 *.png
+!web/icon-*.png
 *.heic
 *.webp
 *.xlsx
