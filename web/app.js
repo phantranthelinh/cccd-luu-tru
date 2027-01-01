@@ -87,7 +87,7 @@ const SOURCE = {
   edit: 'Đang sửa khách trong danh sách.', manual: '',
 };
 const showError = (f, text) => { $('e-' + f).textContent = text || ''; $(f).ariaInvalid = text ? 'true' : 'false'; };
-// Ảnh nhỏ hiện ngay dưới ô dán: ảnh của khách đang nhập, ảnh đang đọc, rồi các ảnh đang chờ. Bấm vào để phóng to, bấm dấu X để xóa ảnh gửi nhầm.
+// Ảnh nhỏ hiện ngay dưới ô dán: ảnh của khách đang nhập, ảnh đang đọc, rồi các ảnh đang chờ. Bấm vào để phóng to, bấm thùng rác để xóa ảnh gửi nhầm.
 const urls = new Map(), shots = () => [...current, ...reading ? [reading] : [], ...queue];
 const urlOf = item => { if (!urls.has(item)) urls.set(item, URL.createObjectURL(item.file)); return urls.get(item); };
 function thumbs() {
@@ -101,7 +101,7 @@ function thumbs() {
     img.src = urlOf(item); img.alt = 'Ảnh thẻ vừa dán';
     text.textContent = item === reading ? 'Đang đọc…' : current.includes(item) ? 'Đang nhập' : 'Đang chờ';
     x.onclick = () => { item.big = box.classList.toggle('big'); };
-    del.className = 'del'; del.title = del.ariaLabel = 'Xóa ảnh này'; del.innerHTML = '<svg aria-hidden="true"><use href="#i-clear"/></svg>';
+    del.className = 'del'; del.title = del.ariaLabel = 'Xóa ảnh này'; del.innerHTML = '<svg aria-hidden="true"><use href="#i-trash"/></svg>';
     del.onclick = () => removeShot(item);
     x.append(img, text); box.append(x, del); return box;
   }));
