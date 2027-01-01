@@ -1,0 +1,64 @@
+/**
+ * Nhận khách từ trang "Chụp CCCD vào Excel" và ghi vào Google Sheet này.
+ * Chỉ ghi, không cho đọc danh sách ra ngoài. Chỉ đụng tới đúng file Sheet này.
+ * @OnlyCurrentDoc
+ */
+const TEN_SHEET = 'DS_KHACH', COT_MA = 20;
+const TIEU_DE = ['STT', 'HỌ TÊN', 'NGÀY SINH', 'GIỚI TÍNH', 'QUỐC TỊCH', 'LOẠI GIẤY TỜ', 'TÊN GIẤY TỜ', 'SỐ GIẤY TỜ', 'SỐ ĐIỆN THOẠI', 'NƠI CƯ TRÚ HIỆN NAY',
+  'TỈNH/ THÀNH PHỐ', 'PHƯỜNG/ XÃ/ ĐẶC KHU', 'ĐỊA CHỈ CHI TIẾT', 'NGÀY ĐẾN', 'NGÀY ĐI DỰ KIẾN', 'SỐ PHÒNG/ KHOA', 'LÝ DO CƯ TRÚ', 'NHẬP LÝ DO', 'GHI CHÚ', 'MÃ (không sửa)'];
+
+function doGet() {
+  return ContentService.createTextOutput('Đã cài đúng. Hãy chép đường dẫn của trang này và dán vào trang Chụp CCCD vào Excel.');
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  let reply;
+  try {
+    lock.waitLock(20000);
+    const ops = JSON.parse(e.postData.contents).ops, sheet = moSheet_();
+    for (const o of ops.slice(0, 200)) ghi_(sheet, o);
+    SpreadsheetApp.flush();
+    reply = { ok: true };
+  } catch (err) {
+    reply = { ok: false, error: String(err) };
+  } finally {
+    lock.releaseLock();
+  }
+  return ContentService.createTextOutput(JSON.stringify(reply)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function moSheet_() {
+  const file = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = file.getSheetByName(TEN_SHEET);
+  if (sheet) return sheet;
+  sheet = file.insertSheet(TEN_SHEET);
+  sheet.getRange('B:T').setNumberFormat('@'); // dạng chữ, để số CCCD không mất số 0 ở đầu
+  sheet.getRange(1, 1, 1, TIEU_DE.length).setValues([TIEU_DE]).setFontWeight('bold');
+  sheet.setFrozenRows(1);
+  sheet.hideColumns(COT_MA);
+  return sheet;
+}
+
+// Bỏ dấu = + @ ở đầu để chữ gửi vào không bao giờ thành công thức.
+const chu_ = v => String(v == null ? '' : v).slice(0, 300).replace(/^[\s=+@]+/, '');
+
+function ghi_(sheet, o) {
+  const ma = chu_(o.key), cuoi = sheet.getLastRow();
+  if (!ma) return;
+  const at = cuoi < 2 ? -1 : sheet.getRange(2, COT_MA, cuoi - 1, 1).getValues().map(r => r[0]).indexOf(ma);
+  if (o.op === 'del') { if (at >= 0) sheet.deleteRow(at + 2); return; }
+  if (o.op !== 'put') return;
+  const g = o.guest, v = f => chu_(g[f]);
+  const nguoi = [v('name'), v('dob'), v('gender')], noi = [v('province'), v('ward'), v('detail'), v('arrive'), v('depart'), v('room')];
+  if (at >= 0) { // đã có dòng này: chỉ sửa các cột trang web quản lý, giữ ghi chú và lý do bạn tự điền
+    sheet.getRange(at + 2, 2, 1, 3).setValues([nguoi]);
+    sheet.getRange(at + 2, 8, 1, 1).setValues([[v('id')]]);
+    sheet.getRange(at + 2, 11, 1, 6).setValues([noi]);
+    return;
+  }
+  const dong = cuoi + 1, hang = sheet.getRange(dong, 2, 1, COT_MA - 1);
+  hang.setNumberFormat('@');
+  hang.setValues([[...nguoi, 'VNM - Viet Nam', '1 - Thẻ CCCD', '', v('id'), '', '1 - Thường trú', ...noi, '1 - Du lịch', '', '', ma]]);
+  sheet.getRange(dong, 1, 1, 1).setFormula('=ROW()-1');
+}
