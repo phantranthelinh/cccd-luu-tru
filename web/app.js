@@ -87,7 +87,7 @@ const SOURCE = {
   edit: 'Đang sửa khách trong danh sách.', manual: '',
 };
 const showError = (f, text) => { $('e-' + f).textContent = text || ''; $(f).ariaInvalid = text ? 'true' : 'false'; };
-// Ảnh nhỏ hiện ngay dưới ô dán: ảnh của khách đang nhập, ảnh đang đọc, rồi các ảnh đang chờ. Bấm vào để phóng to.
+// Ảnh nhỏ hiện ngay dưới ô dán: ảnh của khách đang nhập, ảnh đang đọc, rồi các ảnh đang chờ. Bấm vào để phóng to, bấm dấu X để xóa ảnh gửi nhầm.
 const urls = new Map(), shots = () => [...current, ...reading ? [reading] : [], ...queue];
 const urlOf = item => { if (!urls.has(item)) urls.set(item, URL.createObjectURL(item.file)); return urls.get(item); };
 function thumbs() {
@@ -95,13 +95,40 @@ function thumbs() {
   for (const [item, url] of urls) if (!all.includes(item)) { URL.revokeObjectURL(url); urls.delete(item); }
   $('thumbs').hidden = !all.length;
   $('thumbs').replaceChildren(...all.map(item => {
-    const x = document.createElement('button'), img = document.createElement('img'), text = document.createElement('span');
-    x.type = 'button'; x.title = 'Bấm để phóng to hoặc thu nhỏ'; x.classList.toggle('big', !!item.big);
+    const box = document.createElement('div'), x = document.createElement('button'), img = document.createElement('img'), text = document.createElement('span'), del = document.createElement('button');
+    box.className = 'shot'; box.classList.toggle('big', !!item.big);
+    x.type = del.type = 'button'; x.title = 'Bấm để phóng to hoặc thu nhỏ';
     img.src = urlOf(item); img.alt = 'Ảnh thẻ vừa dán';
     text.textContent = item === reading ? 'Đang đọc…' : current.includes(item) ? 'Đang nhập' : 'Đang chờ';
-    x.onclick = () => { item.big = x.classList.toggle('big'); };
-    x.append(img, text); return x;
+    x.onclick = () => { item.big = box.classList.toggle('big'); };
+    del.className = 'del'; del.title = del.ariaLabel = 'Xóa ảnh này'; del.innerHTML = '<svg aria-hidden="true"><use href="#i-clear"/></svg>';
+    del.onclick = () => removeShot(item);
+    x.append(img, text); box.append(x, del); return box;
   }));
+}
+// Xóa một ảnh gửi nhầm. Thông tin đọc từ ảnh đó cũng bỏ theo; gone để việc đọc đang chạy dở không dùng ảnh này nữa.
+function removeShot(item) {
+  const d = state.draft, rest = current.filter(x => x !== item);
+  item.gone = true;
+  if (asking.includes(item)) answer?.(false);
+  if (current.includes(item)) {
+    say('status', 'Đã xóa ảnh. Dán ảnh khác hoặc gõ tay khách mới.', 'busy');
+    if (rest.length && d.source === 'qr' && rest[0].side?.source === 'qr') { // thông tin lấy từ QR của ảnh còn lại nên giữ nguyên
+      current = rest; say('status', 'Đã xóa ảnh. Thông tin khách lấy từ ảnh còn lại nên vẫn giữ nguyên.', 'busy');
+    } else if (rest.length) { // đọc lại riêng ảnh còn lại, giữ những ô đã tự gõ
+      rest[0].seen = null; rest[0].old = d; queue.unshift(rest[0]); emptyForm();
+    } else if (d.source === 'none' && !isBlank(d)) { // ảnh không đọc được, thông tin là do người dùng gõ
+      current = []; state.draft = { ...d, source: 'manual' }; persist(); $('source').textContent = ''; $('source').classList.remove('careful');
+      if (queue.length && !busy) waiting(); else say('status', 'Đã xóa ảnh. Thông tin bạn gõ vẫn giữ nguyên.', 'busy');
+    } else emptyForm();
+  } else if (item === reading) {
+    reading = null; say('status', queue.length ? 'Đã xóa ảnh. Đang chuyển sang ảnh tiếp theo…' : 'Đã xóa ảnh. Dán ảnh khác hoặc gõ tay khách mới.', 'busy');
+  } else {
+    queue = queue.filter(q => q !== item);
+    if (busy) say('status', 'Đã xóa ảnh. Đang đọc ảnh còn lại…', 'busy'); else waiting();
+  }
+  thumbs();
+  if (desktop() && !state.draft) $('paste').focus({ preventScroll: true }); // dán lại ảnh đúng được ngay
 }
 
 // Khung nhập luôn mở. draft = null nghĩa là khung đang trống.
@@ -215,9 +242,10 @@ async function readQr(c) {
   const text = await findQr(grayOf(c), await loadZxing(), t => !!parseQr(t));
   return text && { ...parseQr(text), source: 'qr' };
 }
-async function readCard(url) {
-  const c = await draw(url), qr = await readQr(c);
+async function readCard(item) {
+  const c = await draw(urlOf(item)), qr = await readQr(c);
   if (qr) return qr;
+  if (item.gone) return { source: 'none' };
   say('status', 'Không thấy mã QR, đang nhận dạng chữ…', 'busy');
   try { const g = await within(45000, readText(c)); return { ...g, source: g.id || g.name ? 'ocr' : 'none' }; }
   catch (e) { console.error(e); ocr = null; return { source: 'none' }; }
@@ -247,18 +275,19 @@ async function sideOf(item) {
   const url = URL.createObjectURL(item.file);
   try {
     const c = await draw(url); item.side = await readQr(c);
+    if (!item.side && item.gone) return { side: '' };
     if (!item.side) { say('status', 'Có 2 ảnh, đang xem có phải hai mặt của một thẻ không…', 'busy'); item.side = await within(60000, readSides(c)); }
   } catch (e) { console.error(e); ocr = null; item.side = { side: '' }; }
   finally { URL.revokeObjectURL(url); }
   return item.side;
 }
 
-let answer = null;
+let answer = null, asking = []; // asking: hai ảnh đang hỏi có cùng một thẻ không
 function ask(a, b) {
   const urls = [a, b].map(x => URL.createObjectURL(x.file));
   $('ask1').src = urls[0]; $('ask2').src = urls[1]; $('ask').hidden = false;
   say('status', '');
-  return new Promise(ok => { answer = ok; }).finally(() => { answer = null; $('ask').hidden = true; for (const [i, u] of urls.entries()) { $('ask' + (i + 1)).removeAttribute('src'); URL.revokeObjectURL(u); } });
+  return new Promise(ok => { answer = ok; asking = [a, b]; }).finally(() => { answer = null; asking = []; $('ask').hidden = true; for (const [i, u] of urls.entries()) { $('ask' + (i + 1)).removeAttribute('src'); URL.revokeObjectURL(u); } });
 }
 $('same').onclick = () => answer?.(true);
 $('differ').onclick = () => answer?.(false);
@@ -268,12 +297,16 @@ const candidates = item => (item.side?.source === 'qr' ? queue.slice(0, 1) : que
 async function findPair(item) {
   const a = await sideOf(item); let maybe = null;
   for (const other of candidates(item)) {
-    const b = await sideOf(other), same = canPair(a, b) && samePerson(a, b);
+    if (item.gone) return null;
+    if (other.gone) continue;
+    const b = await sideOf(other);
+    if (item.gone || other.gone) continue;
+    const same = canPair(a, b) && samePerson(a, b);
     (item.seen ??= new Set()).add(other);
     if (same === true) return { other, guest: combine(a, b) };
     if (same === null) maybe ??= other;
   }
-  return maybe && await ask(item, maybe) ? { other: maybe, guest: combine(a, maybe.side) } : null;
+  return maybe && !item.gone && !maybe.gone && await ask(item, maybe) ? { other: maybe, guest: combine(a, maybe.side) } : null;
 }
 const drop = item => { queue = queue.filter(q => q !== item); thumbs(); };
 const done = (g, paired) => say('status', `${paired ? 'Đã ghép 2 mặt của một thẻ' : 'Đã đọc xong'}${g.source === 'qr' ? `. Nhập số phòng rồi ${desktop() ? 'nhấn Enter' : 'bấm Thêm vào danh sách'}.` : ', cần kiểm tra lại.'}`, g.source === 'qr' ? 'ok' : 'bad');
@@ -289,19 +322,28 @@ async function join() {
   busy = false;
   if (current[0] !== item) { // khách đã được thêm hoặc xóa trong lúc đọc
     if (pair && added.has(item.print)) { drop(pair.other); added.set(pair.other.print, added.get(item.print)); }
-    return state.draft ? queue.length && waiting() : next();
+    return state.draft ? queue.length && waiting() : settle();
   }
   const d = state.draft;
   if (!pair) {
     if (candidates(item).length) return join();
-    return d.source === 'none' && isBlank(d) ? emptyForm() : waiting();
+    return queue.length && d.source === 'none' && isBlank(d) ? emptyForm() : waiting();
   }
   drop(pair.other); current = [item, pair.other]; thumbs();
   done(pair.guest, true);
   if (d.source === 'qr') return; // mặt kia không thêm gì mới
+  reviewAgain(pair.guest, d);
+}
+// Điền thông tin mới đọc được vào khung, giữ những ô người dùng đã tự gõ ở bản nhập trước (d).
+function reviewAgain(guest, d) {
   const mine = f => (d[f] || '') !== (d.shown?.[f] || ''), place = ['province', 'ward', 'detail'];
-  const keep = FIELDS.filter(f => place.includes(f) ? place.some(mine) : mine(f) && !(pair.guest.source === 'qr' && ['name', 'dob', 'gender', 'id'].includes(f)));
-  review({ ...pair.guest, arrive: d.arrive, ownDate: d.ownDate }, Object.fromEntries(keep.map(f => [f, d[f] || ''])));
+  const keep = FIELDS.filter(f => place.includes(f) ? place.some(mine) : mine(f) && !(guest.source === 'qr' && ['name', 'dob', 'gender', 'id'].includes(f)));
+  review({ ...guest, arrive: d.arrive, ownDate: d.ownDate }, Object.fromEntries(keep.map(f => [f, d[f] || ''])));
+}
+// Ảnh đang đọc đã bị bỏ giữa chừng: đọc ảnh kế tiếp, hết ảnh thì thay dòng "đang đọc" còn sót lại.
+function settle() {
+  if (!queue.length && !state.draft && $('status').dataset.kind === 'busy') say('status', 'Dán ảnh hoặc gõ tay khách tiếp theo.');
+  next();
 }
 
 async function next() {
@@ -314,20 +356,20 @@ async function next() {
   try {
     await listsReady;
     if (queue.length) pair = await findPair(item);
-    const g = pair?.guest || (item.side?.source === 'qr' ? item.side : await readCard(urlOf(item))); busy = false;
-    if (reading !== item) return next(); // đã bấm Xóa trống trong lúc đọc
+    const g = item.gone ? null : pair?.guest || (item.side?.source === 'qr' ? item.side : await readCard(item)); busy = false;
+    if (reading !== item) return settle(); // đã bấm Xóa trống hoặc xóa ảnh trong lúc đọc
     reading = null;
     if (g.source === 'qr' && !pair) item.side = g;
     if (state.draft) { item.seen = null; queue.unshift(item); return waiting(); } // người dùng đã gõ tay trong lúc đọc
     if (pair) drop(pair.other);
     current = pair ? [item, pair.other] : [item];
     done(g, !!pair);
-    review(g);
+    if (item.old) { const d = item.old; item.old = null; reviewAgain(g, d); } else review(g);
     if (!pair && candidates(item).length) join(); // ảnh thứ hai đến trong lúc đọc ảnh đầu
-  } catch (e) { console.error(e); busy = false; if (reading === item) { reading = null; say('status', 'Không mở được ảnh này. Hãy thử ảnh khác.', 'bad'); } thumbs(); next(); }
+  } catch (e) { console.error(e); busy = false; if (reading === item) { reading = null; say('status', 'Không mở được ảnh này. Hãy thử ảnh khác.', 'bad'); } thumbs(); settle(); }
 }
 const isBlank = d => !FIELDS.some(f => f !== 'arrive' && d[f]);
-const waiting = () => { thumbs(); say('status', `Còn ${queue.length} ảnh chờ đọc. Hãy thêm hoặc xóa trống khách đang nhập trước.`, 'bad'); };
+const waiting = () => { thumbs(); if (!queue.length) return say('status', 'Đã xóa ảnh. Khách đang nhập vẫn giữ nguyên.', 'busy'); say('status', `Còn ${queue.length} ảnh chờ đọc. Hãy thêm hoặc xóa trống khách đang nhập trước.`, 'bad'); };
 // Dán hay chọn trùng đúng một ảnh thì bỏ qua: ảnh đang chờ, đang xem, hoặc khách của ảnh đó còn trong danh sách.
 const printOf = async f => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))].join();
 async function take(files) {
