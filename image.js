@@ -1,4 +1,6 @@
 // Xử lý ảnh xám để đọc được cả mã QR nhỏ: phóng to (Lanczos), làm nét, rồi mới giải mã.
+import { readBlurred } from './deblur.js';
+
 export function resize(src, w, h, W, H) {
   const lanczos = x => { x = Math.abs(x); if (x < 1e-6) return 1; if (x >= 3) return 0; const p = Math.PI * x; return 3 * Math.sin(p) * Math.sin(p / 3) / (p * p); };
   const axis = (n, N) => {
@@ -52,14 +54,17 @@ function crop({ data, width }, x0, y0, w, h) {
 }
 
 // gray: {data, width, height} một byte mỗi điểm. accept(text) quyết định có phải QR của thẻ không.
-export async function findQr(gray, readBarcodes, accept) {
+// onBlur: được gọi khi phải chuyển sang khử mờ; budget: thời gian tối đa cho việc đó, tính bằng mili giây.
+export async function findQr(gray, readBarcodes, accept, { onBlur, budget = 6000 } = {}) {
   const { width: w, height: h } = gray, spots = [];
+  let other = false; // đã đọc được một mã QR không phải của thẻ
   const scan = async (d, W, H, binarizer, note) => {
     const rgba = new Uint8ClampedArray(W * H * 4);
     for (let i = 0; i < d.length; i++) { rgba[4 * i] = rgba[4 * i + 1] = rgba[4 * i + 2] = d[i]; rgba[4 * i + 3] = 255; }
     const found = await readBarcodes({ data: rgba, width: W, height: H, colorSpace: 'srgb' }, { formats: ['QRCode'], tryHarder: true, returnErrors: true, binarizer });
     for (const f of found) {
       if (f.isValid && accept(f.text)) return f.text;
+      other ||= f.isValid;
       if (note && !f.isValid) note(f.position);
     }
     return null;
@@ -97,5 +102,8 @@ export async function findQr(gray, readBarcodes, accept) {
       }
     }
   }
-  return null;
+
+  // 3. Ảnh mờ: khử mờ vùng giống mã QR.
+  if (other) return null;
+  return readBlurred(gray, async ({ data, width: W, height: H }) => await scan(data, W, H, 'LocalAverage') || scan(data, W, H, 'GlobalHistogram'), budget, onBlur);
 }
