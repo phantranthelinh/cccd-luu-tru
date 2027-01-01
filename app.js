@@ -3,6 +3,8 @@ import { findQr } from './image.js';
 import { makeWorkbook } from './workbook.js';
 import { suggestAddress } from './address.js';
 import { readSide, canPair, samePerson, combine } from './pair.js';
+import { makeSheet, lockUrl, unlockUrl } from './sheet.js';
+import lock from './lock.js';
 
 const $ = id => document.getElementById(id), FIELDS = ['name', 'room', 'id', 'dob', 'gender', 'arrive', 'depart', 'province', 'ward', 'detail'], KEY = 'cccd-luu-tru-1';
 const bytesOf = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
@@ -14,6 +16,19 @@ let state = { guests: [], draft: null, own: null }, existing = [], lists = { pro
 const added = new Map(); // dấu vân tay ảnh -> số CCCD đã thêm
 try { state = { ...state, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch { return false; } };
+
+// ---- Mật khẩu vào trang, mỗi máy hỏi một lần. Đổi mật khẩu thì mã khóa đổi nên mọi máy phải nhập lại. ----
+let gateUrl = '';
+if (lock && localStorage.getItem(KEY + '-mo') !== lock.data) {
+  $('gate').hidden = false; $('gatepass').focus();
+  await new Promise(ok => $('gate').addEventListener('submit', async e => {
+    e.preventDefault(); const button = e.target.querySelector('button'); button.disabled = true; $('gatenote').textContent = '';
+    gateUrl = await unlockUrl($('gatepass').value, lock); button.disabled = false; $('gatepass').value = '';
+    if (!gateUrl) { $('gatenote').textContent = 'Mật khẩu chưa đúng.'; return $('gatepass').focus(); }
+    $('gate').hidden = true; ok();
+  }));
+}
+document.body.removeAttribute('data-locked');
 
 const nameOf = v => (v || '').slice((v || '').indexOf(' - ') + 1).replace(/^-\s*/, '').trim();
 // Báo tin ở khung chụp (status) hoặc khung danh sách (saved). kind: ok, bad, busy; kèm một nút nếu cần.
@@ -41,8 +56,8 @@ function render() {
       if (state.draft) { say('status', 'Khung nhập đang có khách chưa thêm. Hãy bấm Thêm vào danh sách hoặc Xóa trống trước.', 'bad'); return $('capture').scrollIntoView({ block: 'start' }); }
       state.guests.splice(i, 1); review({ ...g, source: 'edit', original: g, at: i });
     }), button('Xóa', () => {
-      state.guests.splice(i, 1); persist(); render();
-      say('saved', `Đã xóa ${g.name}.`, 'busy', 'Hoàn tác', () => { state.guests.splice(i, 0, g); persist(); render(); say('saved', ''); });
+      state.guests.splice(i, 1); persist(); render(); sheet.del(g.key);
+      say('saved', `Đã xóa ${g.name}.`, 'busy', 'Hoàn tác', () => { state.guests.splice(i, 0, g); persist(); render(); sheet.put(g); say('saved', ''); });
     }));
     return li;
   }));
@@ -135,13 +150,13 @@ $('review').addEventListener('submit', e => {
   e.preventDefault();
   const d = state.draft || { source: 'manual' };
   if (d.source !== 'edit' && !d.ownDate) $('arrive').value = todayInBangkok(); // qua nửa đêm thì lấy ngày mới
-  const g = normalizeGuest(formValue()), { errors } = check(g);
+  const g = { ...normalizeGuest(formValue()), key: d.original?.key || crypto.randomUUID() }, { errors } = check(g);
   for (const f of FIELDS) showError(f, errors[f]);
   if (Object.keys(errors).length) return $(FIELDS.find(f => errors[f])).focus();
   for (const f of FIELDS) $(f).value = g[f];
   const w = showWarnings();
   if (w.length && confirmed !== w.join()) { confirmed = w.join(); showWarnings(); return; }
-  state.guests.splice(d.at ?? state.guests.length, 0, g);
+  state.guests.splice(d.at ?? state.guests.length, 0, g); sheet.put(g);
   for (const item of current) added.set(item.print, g.id);
   say('saved', ''); say('status', d.source === 'edit' ? `Đã lưu ${g.name}.` : `Đã thêm ${g.name}. Dán ảnh khách tiếp theo.`, 'ok');
   emptyForm();
@@ -341,6 +356,46 @@ document.addEventListener('paste', e => {
 });
 $('paste').addEventListener('beforeinput', e => e.preventDefault()); // ô này chỉ nhận ảnh, không nhận chữ
 
+// ---- Google Sheet ----
+const SHEET = {
+  off: () => ['Chưa kết nối. Kết nối một lần thì khách thêm từ mọi máy đều vào chung một Google Sheet.', ''],
+  sending: () => ['Đang ghi vào Google Sheet…', 'busy'],
+  ok: at => [`Đã kết nối, khách bạn thêm tự vào Google Sheet.${at ? ` Ghi lần cuối lúc ${new Date(at).toLocaleTimeString('vi', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' })}.` : ''}`, 'ok'],
+  failed: (at, n) => [`Còn ${n} thay đổi chưa vào Google Sheet. Trang sẽ tự gửi lại khi có mạng, đừng xóa dữ liệu trình duyệt lúc này.`, 'bad'],
+};
+const sheet = makeSheet({
+  load: () => { try { return JSON.parse(localStorage.getItem(KEY + '-sheet') || '{}'); } catch { return {}; } },
+  save: v => { try { localStorage.setItem(KEY + '-sheet', JSON.stringify(v)); } catch {} },
+  // Gửi dạng chữ thường để trình duyệt không phải hỏi trước, vì Apps Script không trả lời kiểu hỏi đó.
+  post: async (url, body) => (await fetch(url, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(40000) })).json(),
+  show({ state: s, pending, at }) { say('sheettext', ...SHEET[s](at, pending)); $('resend').hidden = s !== 'failed'; $('unlink').hidden = s === 'off'; $('lockform').hidden = s === 'off'; },
+});
+const keyed = () => { for (const g of state.guests) g.key ??= crypto.randomUUID(); persist(); return state.guests; };
+$('resend').onclick = () => sheet.flush();
+addEventListener('online', () => sheet.flush());
+setInterval(() => { if (!$('resend').hidden) sheet.flush(); }, 60000);
+let code = '';
+$('setup').addEventListener('toggle', async () => { try { code ||= await (await fetch('google-sheet.txt')).text(); } catch (e) { console.error(e); } });
+$('copycode').onclick = async () => {
+  try { if (!code) throw new Error('Chưa tải được mã'); await navigator.clipboard.writeText(code); say('setupnote', 'Đã chép mã. Dán vào Apps Script.', 'ok'); }
+  catch (e) { console.error(e); open('google-sheet.txt'); say('setupnote', 'Không tự chép được. Hãy chép hết chữ ở trang vừa mở.', 'bad'); }
+};
+$('sheetform').addEventListener('submit', async e => {
+  e.preventDefault(); const button = e.submitter; button.disabled = true; say('setupnote', 'Đang kết nối…', 'busy');
+  try { await sheet.connect($('sheeturl').value, keyed()); $('sheeturl').value = ''; say('setupnote', 'Đã kết nối. Trong Google Sheet có thêm trang tính DS_KHACH.', 'ok'); }
+  catch (err) { say('setupnote', err.message, 'bad'); }
+  button.disabled = false;
+});
+$('unlink').onclick = () => { sheet.disconnect(); say('setupnote', 'Đã ngắt kết nối. Khách đã ghi vẫn còn trong Google Sheet.', 'busy'); };
+$('lockform').addEventListener('submit', async e => {
+  e.preventDefault(); const p = $('pass1').value;
+  if (p.length < 12) return say('setupnote', 'Mật khẩu cần ít nhất 12 ký tự.', 'bad');
+  if (p !== $('pass2').value) return say('setupnote', 'Hai lần nhập mật khẩu không giống nhau.', 'bad');
+  $('lockcode').value = JSON.stringify(await lockUrl(p, sheet.url())); $('lockcode').hidden = false; $('lockcode').select();
+  $('pass1').value = $('pass2').value = '';
+  say('setupnote', 'Đã tạo mã khóa. Chép mã trên và gửi cho người sửa trang. Không gửi kèm mật khẩu.', 'ok');
+});
+
 // ---- File Excel ----
 const baseBytes = async () => bytesOf(state.own ? state.own.data : (await import('./vendor/template.js')).default);
 $('own').addEventListener('change', async e => {
@@ -401,3 +456,4 @@ const listsReady = loadLists().then(() => {
 }).catch(e => { console.error(e); say('status', 'Không tải được danh mục tỉnh, phường/xã. Hãy tải lại trang.', 'bad'); });
 if (state.draft && state.draft.source !== 'edit') say('status', 'Khách ở khung dưới bạn đang nhập dở từ lần trước. Không cần nữa thì bấm Xóa trống.', 'busy');
 if (desktop() && !state.draft) $('paste').focus({ preventScroll: true });
+if (gateUrl) { if (gateUrl !== sheet.url()) sheet.use(gateUrl, keyed()); else sheet.flush(); localStorage.setItem(KEY + '-mo', lock.data); } else { keyed(); sheet.flush(); }
