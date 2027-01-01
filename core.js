@@ -20,6 +20,7 @@ export function parseQr(text) {
     gender: sex === 'nam' ? MALE : sex === 'nữ' ? FEMALE : '',
     id: p[0],
     address: (p[5] || '').normalize('NFC'),
+    issued: /^\d{8}$/.test(p[6]) ? p[6] : '',
   };
 }
 

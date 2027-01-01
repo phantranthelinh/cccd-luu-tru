@@ -12,8 +12,8 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="claude:search" content="Công cụ nhập danh sách khai báo lưu trú từ ảnh thẻ căn cước. Người dùng dán hoặc chụp thẻ, kiểm tra họ tên, ngày sinh, số CCCD, số phòng, địa chỉ, thêm vào danh sách rồi tải file Excel. Giao diện trắng và xanh navy, khung nhập bên trái, danh sách bên phải. Tên khác: quét CCCD, nhập khách lưu trú.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=df45b811">
-<script type="importmap">{"imports":{"./address.js":"./address.js?v=4dbd151e","./core.js":"./core.js?v=eb102798","./image.js":"./image.js?v=43085b80","./lock.js":"./lock.js?v=9103b944","./pair.js":"./pair.js?v=1805b18e","./sheet.js":"./sheet.js?v=4f6068ea","./workbook.js":"./workbook.js?v=ffff1a5c"}}</script>
+<link rel="stylesheet" href="style.css?v=69f884c7">
+<script type="importmap">{"imports":{"./address.js":"./address.js?v=31b87845","./core.js":"./core.js?v=49e458cc","./image.js":"./image.js?v=43085b80","./lock.js":"./lock.js?v=9103b944","./pair.js":"./pair.js?v=1805b18e","./sheet.js":"./sheet.js?v=4f6068ea","./wards.js":"./wards.js?v=3d15c53f","./workbook.js":"./workbook.js?v=ffff1a5c"}}</script>
 </head>
 <body data-locked>
 <form id="gate" hidden>
@@ -64,7 +64,7 @@
         <button id="skip" type="button"><svg aria-hidden="true"><use href="#i-clear"/></svg><span id="skiptext" class="t">Xóa trống</span></button>
       </div>
       <div id="context">
-        <p id="source"></p><p id="printed"></p>
+        <p id="source"></p>
       </div>
       <div class="grid">
         <div class="w4"><label for="name">Họ tên <i aria-hidden="true">*</i></label><input id="name" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-required="true" aria-describedby="e-name"><small id="e-name"></small></div>
@@ -77,6 +77,7 @@
         <div><label for="province">Tỉnh/thành phố</label><select id="province" aria-describedby="e-province"></select><small id="e-province"></small></div>
         <div><label for="ward">Phường/xã</label><select id="ward" aria-describedby="e-ward"></select><small id="e-ward"></small></div>
         <div class="w4"><label for="detail">Địa chỉ chi tiết</label><input id="detail" autocomplete="off" placeholder="số nhà, đường, tổ, ấp…" aria-describedby="e-detail"><small id="e-detail"></small></div>
+        <p id="printed" role="status"></p>
       </div>
       <ul id="warnings" role="alert"></ul>
       <div class="bar" id="bar"><button class="main" id="add" type="submit"><svg aria-hidden="true" class="narrow"><use href="#i-plus"/></svg><span id="addtext">Thêm vào danh sách</span></button></div>
@@ -137,6 +138,6 @@
 </main>
 <script src="vendor/fflate.js"></script>
 <script src="vendor/zxing.js"></script>
-<script type="module" src="app.js?v=421080f9"></script>
+<script type="module" src="app.js?v=a6a7d526"></script>
 </body>
 </html>
