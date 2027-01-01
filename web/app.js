@@ -410,14 +410,27 @@ document.addEventListener('paste', e => {
   if (images.length) { e.preventDefault(); take(images); }
   else if (e.target.closest?.('#paste')) { e.preventDefault(); say('status', 'Chưa có ảnh để dán. Hãy sao chép ảnh CCCD (không phải đường dẫn hay chữ) rồi dán lại.', 'bad'); }
 });
-// Điện thoại: một nút Dán thay cho ô dán.
-$('pastebtn').hidden = !navigator.clipboard?.read;
+// Điện thoại: một nút Dán thay cho ô dán. iPhone chỉ đưa ảnh PNG qua clipboard.read, còn ảnh CCCD thường là JPEG hay HEIC,
+// nên ở đó phải dùng lệnh dán của máy: lệnh này gửi ảnh vào sự kiện paste ở trên. Máy khác không có lệnh đó thì dùng clipboard.read.
+const canPaste = (() => { try { return document.queryCommandSupported('paste'); } catch { return false; } })();
+$('pastebtn').hidden = !canPaste && !navigator.clipboard?.read;
+function systemPaste() {
+  let got = false; const seen = () => { got = true; };
+  document.addEventListener('paste', seen, true);
+  $('paste').focus({ preventScroll: true }); // lệnh dán chỉ chạy khi đang ở trong ô gõ được
+  try { document.execCommand('paste'); } catch (e) { console.error(e); }
+  document.removeEventListener('paste', seen, true); $('paste').blur();
+  return got;
+}
+// Nút không dán được thì hiện ô dán để nhấn giữ.
+const holdPaste = text => { $('drop').dataset.hold = ''; say('status', `${text} Hãy nhấn giữ ô có viền đứt ở trên rồi chọn Dán, hoặc dùng nút Ảnh.`, 'bad'); };
 $('pastebtn').onclick = async () => {
+  if (canPaste) { if (!systemPaste()) holdPaste('Chưa dán được.'); return; }
   try {
     const files = [];
     for (const item of await navigator.clipboard.read()) { const type = item.types.find(t => t.startsWith('image/')); if (type) files.push(new File([await item.getType(type)], 'dan', { type })); }
-    if (files.length) await take(files); else say('status', 'Chưa có ảnh để dán. Hãy sao chép ảnh CCCD trước.', 'bad');
-  } catch (e) { console.error(e); say('status', 'Chưa dán được. Hãy bấm Dán lại và chọn cho phép, hoặc dùng nút Ảnh.', 'bad'); }
+    if (files.length) await take(files); else holdPaste('Chưa thấy ảnh đã sao chép.');
+  } catch (e) { console.error(e); holdPaste('Chưa dán được.'); }
 };
 $('paste').addEventListener('beforeinput', e => e.preventDefault()); // ô này chỉ nhận ảnh, không nhận chữ
 
