@@ -1,0 +1,10 @@
+# Chụp CCCD vào Excel
+
+Trang web đọc mã QR trên thẻ CCCD ngay trong trình duyệt và xuất danh sách khai báo lưu trú ra file Excel đúng mẫu.
+Ảnh và thông tin khách không được gửi đi đâu.
+
+- Trang web: thư mục `web/`, được đưa lên nhánh `gh-pages`.
+- Chạy kiểm tra: `npm install` rồi `npm test`.
+- Cập nhật thư viện và file mẫu: `node build-vendor.mjs`.
+
+**Không đưa ảnh giấy tờ hay file có thông tin khách vào repo này.**

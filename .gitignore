@@ -1,0 +1,14 @@
+node_modules/
+
+# Ảnh giấy tờ và file có thông tin khách: không bao giờ đưa lên GitHub
+*.jpg
+*.jpeg
+*.png
+*.heic
+*.webp
+*.xlsx
+!tests/fixtures/mau.xlsx
+
+# Ghi chú nội bộ và file tạm
+docs/
+.playwright-mcp/

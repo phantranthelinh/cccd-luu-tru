@@ -1,0 +1,15 @@
+{
+  "name": "cccd-vao-danh-sach-luu-tru",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "@tesseract.js-data/vie": "1.0.0",
+    "fflate": "0.8.4",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0",
+    "zxing-wasm": "3.1.9"
+  }
+}
