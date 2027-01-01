@@ -410,7 +410,8 @@ const sheet = makeSheet({
   save: v => { try { localStorage.setItem(KEY + '-sheet', JSON.stringify(v)); } catch {} },
   // Gửi dạng chữ thường để trình duyệt không phải hỏi trước, vì Apps Script không trả lời kiểu hỏi đó.
   post: async (url, body) => (await fetch(url, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(40000) })).json(),
-  show({ state: s, pending, at }) { say('sheettext', ...SHEET[s](at, pending)); $('resend').hidden = s !== 'failed'; $('unlink').hidden = s === 'off'; $('lockform').hidden = s === 'off'; },
+  show({ state: s, pending, at }) { say('sheettext', ...SHEET[s](at, pending)); $('resend').hidden = s !== 'failed'; $('unlink').hidden = s === 'off'; $('lockform').hidden = s === 'off';
+    $('setup').hidden = s !== 'off' && !!lock && !location.search.includes('cai-dat'); }, // cài xong thì ẩn; mở lại bằng cách thêm ?cai-dat vào cuối đường dẫn
 });
 const keyed = () => { for (const g of state.guests) g.key ??= crypto.randomUUID(); persist(); return state.guests; };
 $('resend').onclick = () => sheet.flush();
