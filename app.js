@@ -68,7 +68,7 @@ function review(draft, photo) {
   $('review').scrollIntoView({ block: 'start' });
 }
 function closeReview() {
-  state.draft = null; persist(); $('review').hidden = true;
+  state.draft = null; persist(); $('review').hidden = true; $('review').reset();
   if ($('photo').src) { URL.revokeObjectURL($('photo').src); $('photo').removeAttribute('src'); }
   render(); next();
 }
@@ -98,13 +98,18 @@ $('review').addEventListener('submit', e => {
   const w = showWarnings();
   if (w.length && confirmed !== w.join()) { confirmed = w.join(); showWarnings(); return; }
   state.guests.splice(state.draft.at ?? state.guests.length, 0, g); $('saved').textContent = '';
-  $('status').textContent = `Đã thêm ${g.name}.`;
+  if (current) { added.set(current, g.id); current = ''; }
+  $('status').textContent = `Đã thêm ${g.name}. Dán hoặc chụp khách tiếp theo.`;
   closeReview();
+  if (!queue.length) {
+    $('capture').scrollIntoView({ block: 'start' });
+    if (matchMedia('(hover: hover)').matches) $('paste').focus({ preventScroll: true }); // điện thoại thì không, để khỏi bật bàn phím
+  }
 });
 $('skip').onclick = () => {
   const d = state.draft;
   if (d?.source === 'edit') state.guests.splice(d.at, 0, d.original);
-  $('status').textContent = ''; closeReview();
+  current = ''; $('status').textContent = ''; closeReview();
 };
 $('manual').onclick = async () => { await listsReady; if (!state.draft) review({ source: 'manual' }); $('name').focus(); };
 
@@ -160,14 +165,26 @@ async function readCard(url) {
 async function next() {
   if (busy || state.draft || !queue.length) return;
   busy = true;
-  const file = queue.shift(), url = URL.createObjectURL(file);
+  const { file, print } = queue.shift(), url = URL.createObjectURL(file);
+  current = print;
   $('status').textContent = queue.length ? `Đang đọc ảnh, còn ${queue.length} ảnh nữa…` : 'Đang đọc ảnh…';
   await new Promise(r => setTimeout(r, 30));
   try { await listsReady; const g = await readCard(url); $('status').textContent = ''; busy = false; review(g, url); }
-  catch (e) { console.error(e); URL.revokeObjectURL(url); busy = false; $('status').textContent = 'Không mở được ảnh này. Hãy thử ảnh khác.'; next(); }
+  catch (e) { console.error(e); URL.revokeObjectURL(url); busy = false; current = ''; $('status').textContent = 'Không mở được ảnh này. Hãy thử ảnh khác.'; next(); }
 }
-function take(files) {
-  queue.push(...files);
+// Dán hay chọn trùng đúng một ảnh thì bỏ qua: ảnh đang chờ, đang xem, hoặc khách của ảnh đó còn trong danh sách.
+let current = '';
+const added = new Map();
+const printOf = async f => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))].join();
+async function take(files) {
+  let fresh = 0;
+  for (const file of files) {
+    const print = await printOf(file);
+    if (print === current || queue.some(q => q.print === print) || state.guests.some(g => g.id === added.get(print))) continue;
+    queue.push({ file, print }); fresh++;
+  }
+  if (!files.length) return;
+  if (!fresh) { if (!busy) $('status').textContent = state.draft ? 'Ảnh này đang được xem lại ở dưới.' : 'Ảnh này đã thêm vào danh sách rồi.'; return; }
   if (state.draft) { $('status').textContent = 'Ảnh mới sẽ được đọc sau khi bạn thêm hoặc bỏ khách đang xem lại.'; $('review').scrollIntoView({ block: 'start' }); }
   next();
 }
