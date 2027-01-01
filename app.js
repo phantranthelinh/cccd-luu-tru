@@ -2,14 +2,15 @@ import { parseQr, parseOcr, agree, check, normalizeGuest, todayInBangkok } from 
 import { findQr } from './image.js';
 import { makeWorkbook } from './workbook.js';
 import { suggestAddress } from './address.js';
+import { readSide, canPair, samePerson, combine } from './pair.js';
 
-const $ = id => document.getElementById(id), FIELDS = ['name', 'room', 'id', 'dob', 'gender', 'arrive', 'province', 'ward', 'detail'], KEY = 'cccd-luu-tru-1';
+const $ = id => document.getElementById(id), FIELDS = ['name', 'room', 'id', 'dob', 'gender', 'arrive', 'depart', 'province', 'ward', 'detail'], KEY = 'cccd-luu-tru-1';
 const bytesOf = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 const toB64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768)); return btoa(s); };
 const workbook = makeWorkbook(fflate);
 
 // own: file người dùng chọn để điền tiếp {name, data}; draft: khách đang xem lại.
-let state = { guests: [], draft: null, own: null }, existing = [], lists = { provinces: [], wards: {} }, queue = [], busy = false, confirmed = '', current = '';
+let state = { guests: [], draft: null, own: null }, existing = [], lists = { provinces: [], wards: {} }, queue = [], busy = false, confirmed = '', current = [], reading = null; // current: (các) ảnh của khách đang ở khung nhập; reading: ảnh đang đọc
 const added = new Map(); // dấu vân tay ảnh -> số CCCD đã thêm
 try { state = { ...state, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch { return false; } };
@@ -32,7 +33,7 @@ function render() {
   $('guests').replaceChildren(...state.guests.map((g, i) => {
     const li = document.createElement('li'), box = document.createElement('div'), b = document.createElement('b');
     const line = t => { const s = document.createElement('span'); s.textContent = t; return s; };
-    b.textContent = g.name; box.append(b, line(`Phòng ${g.room} · ${g.id}`), line(`${g.dob} · ${g.gender.slice(4)} · đến ${g.arrive}`));
+    b.textContent = g.name; box.append(b, line(`Phòng ${g.room} · ${g.id}`), line(`${g.dob} · ${g.gender.slice(4)} · đến ${g.arrive}${g.depart ? ` · đi ${g.depart}` : ''}`));
     const place = [g.detail, nameOf(g.ward), nameOf(g.province)].filter(Boolean).join(', ');
     if (place) box.append(line(place));
     const button = (text, run) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = text; x.ariaLabel = `${text} ${g.name}`; x.onclick = run; return x; };
@@ -64,36 +65,49 @@ function showPrinted(d) {
 }
 
 const SOURCE = {
-  qr: 'Đọc từ mã QR trên thẻ.',
+  qr: '',
   ocr: 'Không đọc được mã QR nên phải nhận dạng chữ, dễ sai dấu họ tên và sai chữ số. Nên bấm Xóa trống rồi chụp lại gần hơn. Nếu dùng kết quả này, hãy so từng ô với thẻ.',
+  two: 'Không đọc được mã QR nên phải nhận dạng chữ trên cả 2 mặt thẻ. Hãy so từng ô với thẻ trước khi thêm.',
   none: 'Không đọc được thẻ này. Hãy dán ảnh khác rõ hơn, hoặc gõ tay.',
   edit: 'Đang sửa khách trong danh sách.', manual: '',
 };
 const showError = (f, text) => { $('e-' + f).textContent = text || ''; $(f).ariaInvalid = text ? 'true' : 'false'; };
-function showPhoto(url) {
-  if ($('photo').src) URL.revokeObjectURL($('photo').src);
-  $('photobox').hidden = !url; $('photobox').classList.remove('big');
-  if (url) $('photo').src = url; else $('photo').removeAttribute('src');
+// Ảnh nhỏ hiện ngay dưới ô dán: ảnh của khách đang nhập, ảnh đang đọc, rồi các ảnh đang chờ. Bấm vào để phóng to.
+const urls = new Map(), shots = () => [...current, ...reading ? [reading] : [], ...queue];
+const urlOf = item => { if (!urls.has(item)) urls.set(item, URL.createObjectURL(item.file)); return urls.get(item); };
+function thumbs() {
+  const all = shots();
+  for (const [item, url] of urls) if (!all.includes(item)) { URL.revokeObjectURL(url); urls.delete(item); }
+  $('thumbs').hidden = !all.length;
+  $('thumbs').replaceChildren(...all.map(item => {
+    const x = document.createElement('button'), img = document.createElement('img'), text = document.createElement('span');
+    x.type = 'button'; x.title = 'Bấm để phóng to hoặc thu nhỏ'; x.classList.toggle('big', !!item.big);
+    img.src = urlOf(item); img.alt = 'Ảnh thẻ vừa dán';
+    text.textContent = item === reading ? 'Đang đọc…' : current.includes(item) ? 'Đang nhập' : 'Đang chờ';
+    x.onclick = () => { item.big = x.classList.toggle('big'); };
+    x.append(img, text); return x;
+  }));
 }
-$('photobox').onclick = () => $('photobox').classList.toggle('big');
 
 // Khung nhập luôn mở. draft = null nghĩa là khung đang trống.
-function fillForm(draft, photo) {
+function fillForm(draft) {
   const d = draft || { arrive: todayInBangkok() }, edit = draft?.source === 'edit';
   fillProvinces(); $('province').value = d.province || ''; fillWards(); showPrinted(d);
   for (const f of FIELDS) { $(f).value = d[f] || ''; showError(f, ''); }
   $('title').textContent = edit ? 'Sửa khách' : 'Kiểm tra và thêm'; $('skiptext').textContent = edit ? 'Hủy sửa' : 'Xóa trống';
-  $('source').textContent = SOURCE[d.source] || ''; $('source').classList.toggle('careful', ['ocr', 'none'].includes(d.source));
-  $('review').dataset.on = draft ? '1' : ''; confirmed = ''; showPhoto(photo); showWarnings();
+  $('source').textContent = SOURCE[d.source] || ''; $('source').classList.toggle('careful', ['ocr', 'two', 'none'].includes(d.source));
+  $('review').dataset.on = draft ? '1' : ''; confirmed = ''; thumbs(); showWarnings();
 }
-function review(draft, photo) {
+// kept: những ô người dùng đã tự sửa, giữ lại khi ghép thêm mặt thứ hai.
+function review(draft, kept = {}) {
   if (draft.source !== 'edit' && !draft.ownDate) draft = { ...draft, arrive: todayInBangkok() };
-  if (draft.address && !draft.suggested) { const a = suggestAddress(draft.address, lists); draft = { ...draft, ...a, suggested: a, address: draft.source === 'ocr' && !a.province ? '' : draft.address }; }
-  state.draft = draft; persist(); render(); fillForm(draft, photo);
-  if (!desktop()) $('review').scrollIntoView({ block: 'start' });
+  if (draft.address && !draft.suggested) { const a = suggestAddress(draft.address, lists); draft = { ...draft, ...a, suggested: a, address: ['ocr', 'two'].includes(draft.source) && !a.province ? '' : draft.address }; }
+  draft = { ...draft, shown: Object.fromEntries(FIELDS.map(f => [f, draft[f] || ''])), ...kept };
+  state.draft = draft; persist(); render(); fillForm(draft);
+  if (!desktop()) $($('thumbs').hidden ? 'review' : 'thumbs').scrollIntoView({ block: 'start' });
   else if (draft.source === 'qr') $('room').focus(); // ô duy nhất còn thiếu
 }
-function emptyForm() { state.draft = null; current = ''; persist(); fillForm(null); render(); next(); }
+function emptyForm() { state.draft = null; current = []; answer?.(false); persist(); fillForm(null); render(); next(); }
 
 const formValue = () => Object.fromEntries(FIELDS.map(f => [f, $(f).value]));
 function warningsFor(g) {
@@ -128,13 +142,14 @@ $('review').addEventListener('submit', e => {
   const w = showWarnings();
   if (w.length && confirmed !== w.join()) { confirmed = w.join(); showWarnings(); return; }
   state.guests.splice(d.at ?? state.guests.length, 0, g);
-  if (current) added.set(current, g.id);
+  for (const item of current) added.set(item.print, g.id);
   say('saved', ''); say('status', d.source === 'edit' ? `Đã lưu ${g.name}.` : `Đã thêm ${g.name}. Dán ảnh khách tiếp theo.`, 'ok');
   emptyForm();
   if (!busy) { $('capture').scrollIntoView({ block: 'start' }); if (desktop()) $('paste').focus({ preventScroll: true }); }
 });
 $('skip').onclick = () => {
   const d = state.draft;
+  if (!d) reading = null; // khung đang trống thì bỏ luôn ảnh đang đọc
   if (d?.source === 'edit') state.guests.splice(d.at, 0, d.original);
   say('status', d?.source === 'edit' ? 'Đã hủy sửa, khách vẫn như cũ.' : 'Đã xóa trống. Dán ảnh hoặc gõ tay khách mới.', 'busy');
   emptyForm(); if (!busy && desktop()) $('paste').focus({ preventScroll: true });
@@ -181,42 +196,138 @@ async function readText(c) {
   return agree(...reads);
 }
 
-async function readCard(url) {
-  const c = await draw(url);
+async function readQr(c) {
   const text = await findQr(grayOf(c), await loadZxing(), t => !!parseQr(t));
-  if (text) return { ...parseQr(text), source: 'qr' };
+  return text && { ...parseQr(text), source: 'qr' };
+}
+async function readCard(url) {
+  const c = await draw(url), qr = await readQr(c);
+  if (qr) return qr;
   say('status', 'Không thấy mã QR, đang nhận dạng chữ…', 'busy');
   try { const g = await within(45000, readText(c)); return { ...g, source: g.id || g.name ? 'ocr' : 'none' }; }
   catch (e) { console.error(e); ocr = null; return { source: 'none' }; }
 }
+// ---- Khi có 2 ảnh: ghép hai mặt của một thẻ ----
+// Lấy kênh màu sáng nhất để nền hoa văn mờ đi. Kiểu 11 tìm từng dòng chữ rời, kiểu 6 đọc tốt ba dòng mã ở mặt sau.
+async function readSides(c) {
+  const worker = await loadOcr(), texts = [];
+  const read = async (long, mode) => {
+    const k = Math.min(3, long / Math.max(c.width, c.height)), big = document.createElement('canvas');
+    big.width = c.width * k; big.height = c.height * k;
+    const x = big.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, big.width, big.height);
+    const img = x.getImageData(0, 0, big.width, big.height), p = img.data;
+    for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = Math.max(p[i], p[i + 1], p[i + 2]);
+    x.putImageData(img, 0, 0);
+    await worker.setParameters({ tessedit_pageseg_mode: mode });
+    texts.push((await worker.recognize(big)).data.text);
+  };
+  try {
+    await read(2800, '11'); await read(2100, '11');
+    if (readSide(texts).side !== 'front') { await read(2800, '6'); await read(2100, '6'); }
+  } finally { await worker.setParameters({ tessedit_pageseg_mode: '6' }); } // trả về như cũ cho cách đọc một ảnh
+  return readSide(texts);
+}
+async function sideOf(item) {
+  if (item.side) return item.side;
+  const url = URL.createObjectURL(item.file);
+  try {
+    const c = await draw(url); item.side = await readQr(c);
+    if (!item.side) { say('status', 'Có 2 ảnh, đang xem có phải hai mặt của một thẻ không…', 'busy'); item.side = await within(60000, readSides(c)); }
+  } catch (e) { console.error(e); ocr = null; item.side = { side: '' }; }
+  finally { URL.revokeObjectURL(url); }
+  return item.side;
+}
+
+let answer = null;
+function ask(a, b) {
+  const urls = [a, b].map(x => URL.createObjectURL(x.file));
+  $('ask1').src = urls[0]; $('ask2').src = urls[1]; $('ask').hidden = false;
+  say('status', '');
+  return new Promise(ok => { answer = ok; }).finally(() => { answer = null; $('ask').hidden = true; for (const [i, u] of urls.entries()) { $('ask' + (i + 1)).removeAttribute('src'); URL.revokeObjectURL(u); } });
+}
+$('same').onclick = () => answer?.(true);
+$('differ').onclick = () => answer?.(false);
+
+// Ảnh đã đọc được QR là đủ thông tin, chỉ cần xem ảnh kế tiếp có phải mặt còn lại để khỏi thành khách thứ hai.
+const candidates = item => (item.side?.source === 'qr' ? queue.slice(0, 1) : queue).filter(q => !item.seen?.has(q));
+async function findPair(item) {
+  const a = await sideOf(item); let maybe = null;
+  for (const other of candidates(item)) {
+    const b = await sideOf(other), same = canPair(a, b) && samePerson(a, b);
+    (item.seen ??= new Set()).add(other);
+    if (same === true) return { other, guest: combine(a, b) };
+    if (same === null) maybe ??= other;
+  }
+  return maybe && await ask(item, maybe) ? { other: maybe, guest: combine(a, maybe.side) } : null;
+}
+const drop = item => { queue = queue.filter(q => q !== item); thumbs(); };
+const done = (g, paired) => say('status', `${paired ? 'Đã ghép 2 mặt của một thẻ' : 'Đã đọc xong'}${g.source === 'qr' ? `. Nhập số phòng rồi ${desktop() ? 'nhấn Enter' : 'bấm Thêm vào danh sách'}.` : ', cần kiểm tra lại.'}`, g.source === 'qr' ? 'ok' : 'bad');
+
+// Ảnh mới đến khi khung nhập đang có khách đọc từ một ảnh: nếu là mặt còn lại thì điền tiếp vào khách đó.
+async function join() {
+  if (busy) return;
+  const [item] = current;
+  if (!state.draft || current.length !== 1 || !candidates(item).length) return state.draft ? waiting() : next();
+  busy = true; say('status', 'Đang đọc ảnh mới…', 'busy');
+  let pair = null;
+  try { pair = await findPair(item); } catch (e) { console.error(e); }
+  busy = false;
+  if (current[0] !== item) { // khách đã được thêm hoặc xóa trong lúc đọc
+    if (pair && added.has(item.print)) { drop(pair.other); added.set(pair.other.print, added.get(item.print)); }
+    return state.draft ? queue.length && waiting() : next();
+  }
+  const d = state.draft;
+  if (!pair) {
+    if (candidates(item).length) return join();
+    return d.source === 'none' && isBlank(d) ? emptyForm() : waiting();
+  }
+  drop(pair.other); current = [item, pair.other]; thumbs();
+  done(pair.guest, true);
+  if (d.source === 'qr') return; // mặt kia không thêm gì mới
+  const mine = f => (d[f] || '') !== (d.shown?.[f] || ''), place = ['province', 'ward', 'detail'];
+  const keep = FIELDS.filter(f => place.includes(f) ? place.some(mine) : mine(f) && !(pair.guest.source === 'qr' && ['name', 'dob', 'gender', 'id'].includes(f)));
+  review({ ...pair.guest, arrive: d.arrive, ownDate: d.ownDate }, Object.fromEntries(keep.map(f => [f, d[f] || ''])));
+}
+
 async function next() {
   if (busy || state.draft || !queue.length) return;
   busy = true;
-  const { file, print } = queue.shift(), url = URL.createObjectURL(file);
-  current = print;
+  const item = reading = queue.shift(); let pair = null;
+  thumbs();
   say('status', queue.length ? `Đang đọc ảnh, còn ${queue.length} ảnh nữa…` : 'Đang đọc ảnh…', 'busy');
   await new Promise(r => setTimeout(r, 30));
   try {
-    await listsReady; const g = await readCard(url); busy = false;
-    if (state.draft) { queue.unshift({ file, print }); current = ''; URL.revokeObjectURL(url); return waiting(); } // người dùng đã gõ tay trong lúc đọc
-    say('status', g.source === 'qr' ? `Đã đọc xong. Nhập số phòng rồi ${desktop() ? 'nhấn Enter' : 'bấm Thêm vào danh sách'}.` : 'Đã đọc xong, cần kiểm tra lại.', g.source === 'qr' ? 'ok' : 'bad');
-    review(g, url);
-  } catch (e) { console.error(e); URL.revokeObjectURL(url); busy = false; current = ''; say('status', 'Không mở được ảnh này. Hãy thử ảnh khác.', 'bad'); next(); }
+    await listsReady;
+    if (queue.length) pair = await findPair(item);
+    const g = pair?.guest || (item.side?.source === 'qr' ? item.side : await readCard(urlOf(item))); busy = false;
+    if (reading !== item) return next(); // đã bấm Xóa trống trong lúc đọc
+    reading = null;
+    if (g.source === 'qr' && !pair) item.side = g;
+    if (state.draft) { item.seen = null; queue.unshift(item); return waiting(); } // người dùng đã gõ tay trong lúc đọc
+    if (pair) drop(pair.other);
+    current = pair ? [item, pair.other] : [item];
+    done(g, !!pair);
+    review(g);
+    if (!pair && candidates(item).length) join(); // ảnh thứ hai đến trong lúc đọc ảnh đầu
+  } catch (e) { console.error(e); busy = false; if (reading === item) { reading = null; say('status', 'Không mở được ảnh này. Hãy thử ảnh khác.', 'bad'); } thumbs(); next(); }
 }
-const waiting = () => say('status', `Còn ${queue.length} ảnh chờ đọc. Hãy thêm hoặc xóa trống khách đang nhập trước.`, 'bad');
+const isBlank = d => !FIELDS.some(f => f !== 'arrive' && d[f]);
+const waiting = () => { thumbs(); say('status', `Còn ${queue.length} ảnh chờ đọc. Hãy thêm hoặc xóa trống khách đang nhập trước.`, 'bad'); };
 // Dán hay chọn trùng đúng một ảnh thì bỏ qua: ảnh đang chờ, đang xem, hoặc khách của ảnh đó còn trong danh sách.
 const printOf = async f => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))].join();
 async function take(files) {
   let fresh = 0;
   for (const file of files) {
     const print = await printOf(file);
-    if (print === current || queue.some(q => q.print === print) || state.guests.some(g => g.id === added.get(print))) continue;
+    if (shots().some(q => q.print === print) || state.guests.some(g => g.id === added.get(print))) continue;
     queue.push({ file, print }); fresh++;
   }
   if (!files.length) return;
+  thumbs();
   if (!fresh) { if (!busy) say('status', state.draft ? 'Ảnh này đang ở khung bên dưới, chưa thêm vào danh sách.' : 'Ảnh này đã thêm vào danh sách rồi.', 'busy'); return; }
   const d = state.draft;
-  if (d?.source === 'none' && !FIELDS.some(f => f !== 'arrive' && d[f])) return emptyForm(); // ảnh trước không đọc được thì thay luôn
+  if (d?.source === 'none' && isBlank(d) && !current.length) return emptyForm(); // ảnh trước không đọc được thì thay luôn
+  if (d && !busy) return join();
   if (d) return waiting();
   next();
 }

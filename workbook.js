@@ -51,7 +51,7 @@ export function makeWorkbook({ unzipSync, zipSync, strFromU8, strToU8 }) {
 
   function read(bytes, b = open(bytes)) {
     return [...b.rows.keys()].filter(r => r >= FIRST && (val(b, 'B', r) || val(b, 'H', r))).sort((x, y) => x - y)
-      .map(r => ({ row: r, name: val(b, 'B', r), dob: val(b, 'C', r), gender: val(b, 'D', r), id: val(b, 'H', r), arrive: val(b, 'N', r), room: val(b, 'P', r), province: val(b, 'K', r), ward: val(b, 'L', r), detail: val(b, 'M', r) }));
+      .map(r => ({ row: r, name: val(b, 'B', r), dob: val(b, 'C', r), gender: val(b, 'D', r), id: val(b, 'H', r), arrive: val(b, 'N', r), depart: val(b, 'O', r), room: val(b, 'P', r), province: val(b, 'K', r), ward: val(b, 'L', r), detail: val(b, 'M', r) }));
   }
 
   function fill(bytes, guests) {
@@ -72,7 +72,7 @@ export function makeWorkbook({ unzipSync, zipSync, strFromU8, strToU8 }) {
       }
       text('B', r, g.name); text('C', r, g.dob); text('D', r, g.gender); text('H', r, g.id);
       if (g.arrive) text('N', r, g.arrive);
-      for (const [col, v] of [['P', g.room], ['K', g.province], ['L', g.ward], ['M', g.detail]]) if (v) text(col, r, v);
+      for (const [col, v] of [['O', g.depart], ['P', g.room], ['K', g.province], ['L', g.ward], ['M', g.detail]]) if (v) text(col, r, v);
     }
     const body = [...b.rows.entries()].sort((x, y) => x[0] - y[0]).map(e => e[1]).join('');
     b.zip[b.path] = strToU8(b.xml.replace(b.body, () => body));
