@@ -37,13 +37,17 @@ function say(id, text, kind, button, run) {
   if (text && kind) $(id).dataset.kind = kind; else delete $(id).dataset.kind;
   if (id === 'saved') { $('act').hidden = !button; $('act').textContent = button || ''; $('act').onclick = run || null; }
 }
+const phone = matchMedia('(max-width:600px)');
+// Trên điện thoại nút dùng biểu tượng hoặc một chữ, nên lời nhắc cũng gọi tên nút theo đó.
+const ADD = () => phone.matches ? 'Thêm' : 'Thêm vào danh sách', CLEAR = () => phone.matches ? 'dấu X' : 'Xóa trống', WIPE = () => phone.matches ? 'thùng rác ở đầu danh sách' : 'Xóa danh sách';
 const desktop = () => matchMedia('(hover: hover)').matches; // điện thoại thì không tự chọn ô, để khỏi bật bàn phím
 
 function render() {
   const n = state.guests.length;
   $('base').textContent = state.own ? `Thêm vào ${state.own.name}, đã có ${existing.length} khách` : 'Dùng mẫu danh sách lưu trú trống';
   $('count').textContent = n ? `${n} khách chờ tải` : 'Chưa có khách nào';
-  $('savetext').textContent = n ? `Tải file Excel (${n})` : 'Tải file Excel';
+  $('base').toggleAttribute('data-own', !!state.own);
+  $('savecount').textContent = n ? `(${n})` : '';
   $('save').disabled = !n; $('clear').hidden = !n; $('empty').hidden = !!n; $('blank').hidden = !state.own;
   $('guests').replaceChildren(...state.guests.map((g, i) => {
     const li = document.createElement('li'), box = document.createElement('div'), b = document.createElement('b');
@@ -51,9 +55,9 @@ function render() {
     b.textContent = g.name; box.append(b, line(`Phòng ${g.room} · ${g.id}`), line(`${g.dob} · ${g.gender.slice(4)} · đến ${g.arrive}${g.depart ? ` · đi ${g.depart}` : ''}`));
     const place = [g.detail, nameOf(g.ward), nameOf(g.province)].filter(Boolean).join(', ');
     if (place) box.append(line(place));
-    const button = (text, run) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = text; x.ariaLabel = `${text} ${g.name}`; x.onclick = run; return x; };
+    const button = (text, run) => { const x = document.createElement('button'); x.type = 'button'; x.title = text; x.innerHTML = `<svg class="narrow" aria-hidden="true"><use href="#i-${text === 'Sửa' ? 'edit' : 'trash'}"/></svg><span class="t">${text}</span>`; x.ariaLabel = `${text} ${g.name}`; x.onclick = run; return x; };
     li.append(box, button('Sửa', () => {
-      if (state.draft) { say('status', 'Khung nhập đang có khách chưa thêm. Hãy bấm Thêm vào danh sách hoặc Xóa trống trước.', 'bad'); return $('capture').scrollIntoView({ block: 'start' }); }
+      if (state.draft) { say('status', `Khung nhập đang có khách chưa thêm. Hãy bấm ${ADD()} hoặc ${CLEAR()} trước.`, 'bad'); return $('capture').scrollIntoView({ block: 'start' }); }
       state.guests.splice(i, 1); review({ ...g, source: 'edit', original: g, at: i });
     }), button('Xóa', () => {
       state.guests.splice(i, 1); persist(); render(); sheet.del(g.key);
@@ -81,7 +85,7 @@ function showPrinted(d) {
 
 const SOURCE = {
   qr: '',
-  ocr: 'Không đọc được mã QR nên phải nhận dạng chữ, dễ sai dấu họ tên và sai chữ số. Nên bấm Xóa trống rồi chụp lại gần hơn. Nếu dùng kết quả này, hãy so từng ô với thẻ.',
+  get ocr() { return `Không đọc được mã QR nên phải nhận dạng chữ, dễ sai dấu họ tên và sai chữ số. Nên bấm ${CLEAR()} rồi chụp lại gần hơn. Nếu dùng kết quả này, hãy so từng ô với thẻ.`; },
   two: 'Không đọc được mã QR nên phải nhận dạng chữ trên cả 2 mặt thẻ. Hãy so từng ô với thẻ trước khi thêm.',
   none: 'Không đọc được thẻ này. Hãy dán ảnh khác rõ hơn, hoặc gõ tay.',
   edit: 'Đang sửa khách trong danh sách.', manual: '',
@@ -132,13 +136,12 @@ function removeShot(item) {
 }
 
 // Điện thoại: nút Thêm và Xóa trống nằm trên đầu khung nhập, cuộn tới đâu cũng thấy. Cảnh báo nằm ngay dưới nút để không bị khuất.
-const phone = matchMedia('(max-width:600px)');
 function arrange() {
   if (phone.matches) { $('bar').prepend($('skip')); $('review').prepend($('bar'), $('warnings')); }
   else { $('formhead').append($('skip')); $('review').append($('warnings'), $('bar')); }
   $('more').open = !phone.matches;
 }
-phone.addEventListener('change', arrange); arrange();
+phone.addEventListener('change', () => { arrange(); showWarnings(); }); arrange();
 
 // Khung nhập luôn mở. draft = null nghĩa là khung đang trống.
 function fillForm(draft) {
@@ -171,7 +174,7 @@ function warningsFor(g) {
 function showWarnings() {
   const w = warningsFor(normalizeGuest(formValue()));
   $('warnings').replaceChildren(...w.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
-  $('add').textContent = w.length && confirmed === w.join() ? 'Vẫn thêm' : state.draft?.source === 'edit' ? 'Lưu thay đổi' : 'Thêm vào danh sách';
+  $('addtext').textContent = w.length && confirmed === w.join() ? 'Vẫn thêm' : state.draft?.source === 'edit' ? (phone.matches ? 'Lưu' : 'Lưu thay đổi') : ADD();
   return w;
 }
 
@@ -181,7 +184,9 @@ $('review').addEventListener('input', e => {
   state.draft = { ...d, ...formValue(), ownDate: d.ownDate || e.target.id === 'arrive' };
   $('review').dataset.on = '1'; confirmed = ''; persist(); showError(e.target.id, ''); showWarnings();
 });
-$('review').addEventListener('change', e => { if (e.target.value) showError(e.target.id, check(normalizeGuest(formValue())).errors[e.target.id]); });
+$('review').addEventListener('change', e => {
+  if (['dob', 'arrive', 'depart'].includes(e.target.id)) e.target.value = normalizeGuest(formValue())[e.target.id]; // bàn phím số không có dấu /, gõ 05031991 cũng được
+  if (e.target.value) showError(e.target.id, check(normalizeGuest(formValue())).errors[e.target.id]); });
 $('review').addEventListener('submit', e => {
   e.preventDefault();
   const d = state.draft || { source: 'manual' };
@@ -318,7 +323,7 @@ async function findPair(item) {
   return maybe && !item.gone && !maybe.gone && await ask(item, maybe) ? { other: maybe, guest: combine(a, maybe.side) } : null;
 }
 const drop = item => { queue = queue.filter(q => q !== item); thumbs(); };
-const done = (g, paired) => say('status', `${paired ? 'Đã ghép 2 mặt của một thẻ' : 'Đã đọc xong'}${g.source === 'qr' ? `. Nhập số phòng rồi ${desktop() ? 'nhấn Enter' : 'bấm Thêm vào danh sách'}.` : ', cần kiểm tra lại.'}`, g.source === 'qr' ? 'ok' : 'bad');
+const done = (g, paired) => say('status', `${paired ? 'Đã ghép 2 mặt của một thẻ' : 'Đã đọc xong'}${g.source === 'qr' ? `. Nhập số phòng rồi ${desktop() ? 'nhấn Enter' : `bấm ${ADD()}`}.` : ', cần kiểm tra lại.'}`, g.source === 'qr' ? 'ok' : 'bad');
 
 // Ảnh mới đến khi khung nhập đang có khách đọc từ một ảnh: nếu là mặt còn lại thì điền tiếp vào khách đó.
 async function join() {
@@ -405,6 +410,15 @@ document.addEventListener('paste', e => {
   if (images.length) { e.preventDefault(); take(images); }
   else if (e.target.closest?.('#paste')) { e.preventDefault(); say('status', 'Chưa có ảnh để dán. Hãy sao chép ảnh CCCD (không phải đường dẫn hay chữ) rồi dán lại.', 'bad'); }
 });
+// Điện thoại: một nút Dán thay cho ô dán.
+$('pastebtn').hidden = !navigator.clipboard?.read;
+$('pastebtn').onclick = async () => {
+  try {
+    const files = [];
+    for (const item of await navigator.clipboard.read()) { const type = item.types.find(t => t.startsWith('image/')); if (type) files.push(new File([await item.getType(type)], 'dan', { type })); }
+    if (files.length) await take(files); else say('status', 'Chưa có ảnh để dán. Hãy sao chép ảnh CCCD trước.', 'bad');
+  } catch (e) { console.error(e); say('status', 'Chưa dán được. Hãy bấm Dán lại và chọn cho phép, hoặc dùng nút Ảnh.', 'bad'); }
+};
 $('paste').addEventListener('beforeinput', e => e.preventDefault()); // ô này chỉ nhận ảnh, không nhận chữ
 
 // ---- Google Sheet ----
@@ -477,7 +491,7 @@ async function download(filename, bytes) {
 async function deliver(name, bytes, n) {
   try {
     await download(name, bytes);
-    say('saved', `Đã ${navigator.standalone ? `xuất ${name}` : `tải ${name} vào thư mục Tải xuống`}, có ${n} khách mới. Mở file kiểm tra xong thì bấm Xóa danh sách.`, 'ok');
+    say('saved', `Đã ${navigator.standalone ? `xuất ${name}` : `tải ${name} vào thư mục Tải xuống`}, có ${n} khách mới. Mở file kiểm tra xong thì bấm ${WIPE()}.`, 'ok');
   } catch (e) {
     // iPhone chỉ cho mở bảng Chia sẻ ngay sau khi bấm; tạo file lâu quá thì phải bấm thêm lần nữa.
     if (e?.name === 'NotAllowedError') return say('saved', `File ${name} đã sẵn sàng.`, 'busy', 'Lưu hoặc gửi file', () => deliver(name, bytes, n));
@@ -508,6 +522,6 @@ const listsReady = loadLists().then(() => {
   const d = state.draft; // giữ nguyên những gì đã gõ trong lúc chờ
   fillProvinces(); $('province').value = d?.province || ''; fillWards(); $('ward').value = d?.ward || '';
 }).catch(e => { console.error(e); say('status', 'Không tải được danh mục tỉnh, phường/xã. Hãy tải lại trang.', 'bad'); });
-if (state.draft && state.draft.source !== 'edit') say('status', 'Khách ở khung dưới bạn đang nhập dở từ lần trước. Không cần nữa thì bấm Xóa trống.', 'busy');
+if (state.draft && state.draft.source !== 'edit') say('status', `Khách ở khung dưới bạn đang nhập dở từ lần trước. Không cần nữa thì bấm ${CLEAR()}.`, 'busy');
 if (desktop() && !state.draft) $('paste').focus({ preventScroll: true });
 if (gateUrl) { if (gateUrl !== sheet.url()) sheet.use(gateUrl, keyed()); else sheet.flush(); localStorage.setItem(KEY + '-mo', lock.data); } else { keyed(); sheet.flush(); }
