@@ -18,8 +18,8 @@
 <body data-locked>
 <form id="gate" hidden>
   <h1>Chụp CCCD vào Excel</h1>
-  <label for="gatepass">Mật khẩu</label>
-  <input id="gatepass" type="password" autocomplete="current-password" aria-describedby="gatenote">
+  <label for="gatepass">Mã PIN 6 số</label>
+  <input id="gatepass" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" aria-describedby="gatenote">
   <p id="gatenote" role="alert"></p>
   <button class="main" type="submit">Vào trang</button>
   <p class="hint">Mỗi máy chỉ cần nhập một lần.</p>
@@ -110,10 +110,10 @@
           <div class="row"><button type="submit">Kết nối</button><button id="unlink" type="button" hidden>Ngắt kết nối</button></div>
         </form>
         <form id="lockform" hidden>
-          <label for="pass1">Đặt mật khẩu vào trang, ít nhất 12 ký tự</label>
-          <input id="pass1" type="password" autocomplete="new-password">
-          <label for="pass2">Nhập lại mật khẩu</label>
-          <input id="pass2" type="password" autocomplete="new-password">
+          <label for="pass1">Đặt mã PIN vào trang, gồm 6 số</label>
+          <input id="pass1" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
+          <label for="pass2">Nhập lại mã PIN</label>
+          <input id="pass2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password">
           <div class="row"><button type="submit">Tạo mã khóa</button></div>
           <textarea id="lockcode" rows="4" readonly hidden aria-label="Mã khóa"></textarea>
         </form>

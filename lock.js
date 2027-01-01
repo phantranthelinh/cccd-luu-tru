@@ -1,2 +1,2 @@
-// Mã khóa tạo ở mục Google Sheet trên trang. null: trang chưa đặt mật khẩu.
+// Mã khóa tạo ở mục Google Sheet trên trang. null: trang chưa đặt mã PIN.
 export default null;
