@@ -69,15 +69,19 @@ function parseDate(s) {
   return d.getMonth() === +m[2] - 1 && d.getDate() === +m[1] && +m[3] >= 1900 ? d : null;
 }
 
+// Ô chọn ngày của trình duyệt dùng dạng năm-tháng-ngày, còn danh sách và file Excel dùng ngày/tháng/năm. Ngày không có thật thì thành rỗng.
+export const toPicker = s => { const t = cleanDate(s); return parseDate(t) ? t.split('/').reverse().join('-') : ''; };
+export const fromPicker = s => (s || '').split('-').reverse().join('/');
+
 // errors: chưa lưu được. warnings: lưu được nhưng cần nhìn lại thẻ.
 export function check(g) {
   const errors = {}, warnings = [], born = parseDate(g.dob), arrive = parseDate(g.arrive), depart = parseDate(g.depart || '');
-  if (!arrive) errors.arrive = 'Ngày đến cần đúng dạng ngày/tháng/năm';
-  if (g.depart && !depart) errors.depart = 'Ngày đi cần đúng dạng ngày/tháng/năm';
+  if (!arrive) errors.arrive = 'Chưa nhập đủ ngày đến';
+  if (g.depart && !depart) errors.depart = 'Ngày đi chưa đúng';
   else if (depart && arrive && depart < arrive) errors.depart = 'Ngày đi không được trước ngày đến';
   if (!g.name) errors.name = 'Chưa có họ tên';
   else if (/\d/.test(g.name)) errors.name = 'Họ tên không được có chữ số';
-  if (!born) errors.dob = 'Ngày sinh cần đúng dạng ngày/tháng/năm';
+  if (!born) errors.dob = 'Chưa nhập đủ ngày sinh';
   else if (born > new Date()) errors.dob = 'Ngày sinh đang ở tương lai';
   if (!g.room?.trim()) errors.room = 'Chưa nhập số phòng/khoa';
   if (!g.gender) errors.gender = 'Chưa chọn giới tính';

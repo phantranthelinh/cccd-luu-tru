@@ -12,8 +12,8 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="claude:search" content="Công cụ nhập danh sách khai báo lưu trú từ ảnh thẻ căn cước. Người dùng dán hoặc chụp thẻ, kiểm tra họ tên, ngày sinh, số CCCD, số phòng, địa chỉ, thêm vào danh sách rồi tải file Excel. Giao diện trắng và xanh navy, khung nhập bên trái, danh sách bên phải. Tên khác: quét CCCD, nhập khách lưu trú.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=69f884c7">
-<script type="importmap">{"imports":{"./address.js":"./address.js?v=31b87845","./core.js":"./core.js?v=49e458cc","./image.js":"./image.js?v=43085b80","./lock.js":"./lock.js?v=9103b944","./pair.js":"./pair.js?v=1805b18e","./sheet.js":"./sheet.js?v=4f6068ea","./wards.js":"./wards.js?v=3d15c53f","./workbook.js":"./workbook.js?v=ffff1a5c"}}</script>
+<link rel="stylesheet" href="style.css?v=4904eb82">
+<script type="importmap">{"imports":{"./address.js":"./address.js?v=31b87845","./core.js":"./core.js?v=a431ad40","./image.js":"./image.js?v=43085b80","./lock.js":"./lock.js?v=9103b944","./pair.js":"./pair.js?v=1805b18e","./pick.js":"./pick.js?v=6df2fcb7","./sheet.js":"./sheet.js?v=4f6068ea","./wards.js":"./wards.js?v=3d15c53f","./workbook.js":"./workbook.js?v=ffff1a5c"}}</script>
 </head>
 <body data-locked>
 <form id="gate" hidden>
@@ -70,10 +70,10 @@
         <div class="w4"><label for="name">Họ tên <i aria-hidden="true">*</i></label><input id="name" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-required="true" aria-describedby="e-name"><small id="e-name"></small></div>
         <div><label for="room">Số phòng/khoa <i aria-hidden="true">*</i></label><input id="room" autocomplete="off" aria-required="true" aria-describedby="e-room"><small id="e-room"></small></div>
         <div><label for="id">Số CCCD <i aria-hidden="true">*</i></label><input id="id" autocomplete="off" inputmode="numeric" aria-required="true" aria-describedby="e-id"><small id="e-id"></small></div>
-        <div><label for="dob">Ngày sinh <i aria-hidden="true">*</i></label><input id="dob" autocomplete="off" inputmode="numeric" placeholder="ngày/tháng/năm" aria-required="true" aria-describedby="e-dob"><small id="e-dob"></small></div>
+        <div><label for="dob">Ngày sinh <i aria-hidden="true">*</i></label><input id="dob" type="date" min="1900-01-01" max="9999-12-31" autocomplete="off" aria-required="true" aria-describedby="e-dob"><small id="e-dob"></small></div>
         <div><label for="gender">Giới tính <i aria-hidden="true">*</i></label><select id="gender" aria-required="true" aria-describedby="e-gender"><option value="">Chọn</option><option>M - Nam</option><option>F - Nữ</option></select><small id="e-gender"></small></div>
-        <div><label for="arrive">Ngày đến <i aria-hidden="true">*</i></label><input id="arrive" autocomplete="off" inputmode="numeric" placeholder="ngày/tháng/năm" aria-required="true" aria-describedby="e-arrive"><small id="e-arrive"></small></div>
-        <div><label for="depart">Ngày đi dự kiến</label><input id="depart" autocomplete="off" inputmode="numeric" placeholder="ngày/tháng/năm" aria-describedby="e-depart"><small id="e-depart"></small></div>
+        <div><label for="arrive">Ngày đến <i aria-hidden="true">*</i></label><input id="arrive" type="date" min="1900-01-01" max="9999-12-31" autocomplete="off" aria-required="true" aria-describedby="e-arrive"><small id="e-arrive"></small></div>
+        <div><label for="depart">Ngày đi dự kiến</label><input id="depart" type="date" min="1900-01-01" max="9999-12-31" autocomplete="off" aria-describedby="e-depart"><small id="e-depart"></small></div>
         <div><label for="province">Tỉnh/thành phố</label><select id="province" aria-describedby="e-province"></select><small id="e-province"></small></div>
         <div><label for="ward">Phường/xã</label><select id="ward" aria-describedby="e-ward"></select><small id="e-ward"></small></div>
         <div class="w4"><label for="detail">Địa chỉ chi tiết</label><input id="detail" autocomplete="off" placeholder="số nhà, đường, tổ, ấp…" aria-describedby="e-detail"><small id="e-detail"></small></div>
@@ -138,6 +138,6 @@
 </main>
 <script src="vendor/fflate.js"></script>
 <script src="vendor/zxing.js"></script>
-<script type="module" src="app.js?v=a6a7d526"></script>
+<script type="module" src="app.js?v=e8facfe9"></script>
 </body>
 </html>
