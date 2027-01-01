@@ -13,7 +13,7 @@
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141d33">
 <meta name="claude:search" content="Công cụ nhập danh sách khai báo lưu trú từ ảnh thẻ căn cước. Người dùng dán hoặc chụp thẻ, kiểm tra họ tên, ngày sinh, số CCCD, số phòng, địa chỉ, thêm vào danh sách rồi tải file Excel. Giao diện trắng và xanh navy, khung nhập bên trái, danh sách bên phải. Tên khác: quét CCCD, nhập khách lưu trú.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=ede8c828">
+<link rel="stylesheet" href="style.css?v=0f0df3f5">
 <script type="importmap">{"imports":{"./address.js":"./address.js?v=4dbd151e","./core.js":"./core.js?v=eb102798","./image.js":"./image.js?v=43085b80","./lock.js":"./lock.js?v=9103b944","./pair.js":"./pair.js?v=1805b18e","./sheet.js":"./sheet.js?v=4f6068ea","./workbook.js":"./workbook.js?v=ffff1a5c"}}</script>
 </head>
 <body data-locked>
@@ -47,7 +47,7 @@
         <label class="btn" for="pick"><svg aria-hidden="true"><use href="#i-image"/></svg>Chọn ảnh</label>
         <input id="pick" class="file" type="file" accept="image/*" multiple>
       </div>
-      <div id="now"><div id="thumbs" hidden></div><p id="status" role="status">Dùng mặt thẻ có mã QR (thẻ mới là mặt sau), chụp gần cho rõ. Có ảnh cả 2 mặt thì đưa cả hai, trang tự ghép. Không có ảnh thì gõ tay vào khung dưới.</p></div>
+      <div id="now"><div id="thumbs" hidden></div><p id="status" role="status">Chụp gần mặt có mã QR (thẻ mới là mặt sau). Đưa cả 2 mặt cũng được.</p></div>
       <div id="ask" role="group" aria-labelledby="asktext" hidden>
         <p id="asktext">Hai ảnh này có phải hai mặt của cùng một thẻ không?</p>
         <div class="row"><img id="ask1" alt="Ảnh thứ nhất"><img id="ask2" alt="Ảnh thứ hai"></div>
@@ -56,7 +56,7 @@
     </section>
 
     <form id="review" novalidate>
-      <div class="head">
+      <div class="head" id="formhead">
         <h2><b>2</b><span id="title">Kiểm tra và thêm</span></h2>
         <button id="skip" type="button"><svg aria-hidden="true"><use href="#i-clear"/></svg><span id="skiptext">Xóa trống</span></button>
       </div>
@@ -76,7 +76,7 @@
         <div class="w4"><label for="detail">Địa chỉ chi tiết</label><input id="detail" autocomplete="off" placeholder="số nhà, đường, tổ, ấp…" aria-describedby="e-detail"><small id="e-detail"></small></div>
       </div>
       <ul id="warnings" role="alert"></ul>
-      <div class="bar"><button class="main" id="add" type="submit">Thêm vào danh sách</button></div>
+      <div class="bar" id="bar"><button class="main" id="add" type="submit">Thêm vào danh sách</button></div>
     </form>
   </div>
 
@@ -121,19 +121,19 @@
         <p id="setupnote" role="status"></p>
       </details>
     </div>
-    <div class="foot">
-      <p>Muốn thêm khách vào một file đã có?</p>
+    <details class="foot" id="more" open>
+      <summary>Thêm khách vào file Excel đã có</summary>
       <div class="row">
         <label class="btn" for="own">Chọn file Excel</label>
         <input id="own" class="file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
         <button id="blank" type="button" hidden>Dùng lại mẫu trống</button>
       </div>
       <p class="note">Ảnh được đọc ngay trên máy này, không lưu và không gửi đi. Danh sách nằm trong trình duyệt này cho đến khi bạn bấm Xóa danh sách, và trong Google Sheet của bạn nếu đã kết nối.</p>
-    </div>
+    </details>
   </section>
 </main>
 <script src="vendor/fflate.js"></script>
 <script src="vendor/zxing.js"></script>
-<script type="module" src="app.js?v=6f7b67e9"></script>
+<script type="module" src="app.js?v=6590728b"></script>
 </body>
 </html>

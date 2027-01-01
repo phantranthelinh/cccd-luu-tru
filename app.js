@@ -76,7 +76,7 @@ function fillWards() {
 }
 function showPrinted(d) {
   $('printed').textContent = !d.address ? '' : `Trên thẻ: ${d.address}. ` + (!d.suggested?.province ? 'Không nhận ra tỉnh/thành, hãy chọn tay.'
-    : !d.suggested.ward ? 'Không có phường/xã cùng tên trong danh mục mới, hãy chọn tay.' : 'Phường/xã được gợi ý theo tên, địa giới đã sáp nhập nên hãy xem lại.');
+    : !d.suggested.ward ? 'Không có phường/xã cùng tên trong danh mục mới, hãy chọn tay.' : 'Phường/xã gợi ý theo tên, hãy xem lại.');
 }
 
 const SOURCE = {
@@ -131,6 +131,15 @@ function removeShot(item) {
   if (desktop() && !state.draft) $('paste').focus({ preventScroll: true }); // dán lại ảnh đúng được ngay
 }
 
+// Điện thoại: nút Thêm và Xóa trống nằm trên đầu khung nhập, cuộn tới đâu cũng thấy. Cảnh báo nằm ngay dưới nút để không bị khuất.
+const phone = matchMedia('(max-width:600px)');
+function arrange() {
+  if (phone.matches) { $('bar').prepend($('skip')); $('review').prepend($('bar'), $('warnings')); }
+  else { $('formhead').append($('skip')); $('review').append($('warnings'), $('bar')); }
+  $('more').open = !phone.matches;
+}
+phone.addEventListener('change', arrange); arrange();
+
 // Khung nhập luôn mở. draft = null nghĩa là khung đang trống.
 function fillForm(draft) {
   const d = draft || { arrive: todayInBangkok() }, edit = draft?.source === 'edit';
@@ -182,7 +191,7 @@ $('review').addEventListener('submit', e => {
   if (Object.keys(errors).length) return $(FIELDS.find(f => errors[f])).focus();
   for (const f of FIELDS) $(f).value = g[f];
   const w = showWarnings();
-  if (w.length && confirmed !== w.join()) { confirmed = w.join(); showWarnings(); return; }
+  if (w.length && confirmed !== w.join()) { confirmed = w.join(); showWarnings(); if (phone.matches) $('review').scrollIntoView({ block: 'start' }); return; }
   state.guests.splice(d.at ?? state.guests.length, 0, g); sheet.put(g);
   for (const item of current) added.set(item.print, g.id);
   say('saved', ''); say('status', d.source === 'edit' ? `Đã lưu ${g.name}.` : `Đã thêm ${g.name}. Dán ảnh khách tiếp theo.`, 'ok');
