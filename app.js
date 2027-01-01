@@ -420,7 +420,9 @@ const sheet = makeSheet({
   // Gửi dạng chữ thường để trình duyệt không phải hỏi trước, vì Apps Script không trả lời kiểu hỏi đó.
   post: async (url, body) => (await fetch(url, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(40000) })).json(),
   show({ state: s, pending, at }) { say('sheettext', ...SHEET[s](at, pending)); $('resend').hidden = s !== 'failed'; $('unlink').hidden = s === 'off'; $('lockform').hidden = s === 'off';
-    $('setup').hidden = s !== 'off' && !!lock && !location.search.includes('cai-dat'); }, // cài xong thì ẩn; mở lại bằng cách thêm ?cai-dat vào cuối đường dẫn
+    // Cài xong thì ẩn cả mục này; mở lại bằng cách thêm ?caidat vào cuối đường dẫn. Riêng lúc còn khách chưa gửi được thì luôn hiện để báo.
+    const set = s === 'off' || !lock || /cai-?dat/.test(location.search);
+    $('setup').hidden = !set; $('sheetbox').hidden = !set && s !== 'failed'; },
 });
 const keyed = () => { for (const g of state.guests) g.key ??= crypto.randomUUID(); persist(); return state.guests; };
 $('resend').onclick = () => sheet.flush();

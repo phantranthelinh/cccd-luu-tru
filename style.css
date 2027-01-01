@@ -77,5 +77,5 @@ main{padding:8px;gap:8px}#work{gap:8px}#capture,#review,#list{padding:12px}
 .grid{gap:6px 10px;margin-top:8px}.grid label{font-size:13px;margin-bottom:2px}.grid small{font-size:13px;margin-top:2px}
 .foot{padding-top:10px}#empty{margin:8px 0;font-size:14px}#sheettext{font-size:14px}
 }
-@media(max-width:360px){.grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}.grid input,.grid select{font-size:16px;padding:6px 7px}}
+@media(max-width:360px){.grid{grid-template-columns:minmax(0,6fr) minmax(0,7fr)}.grid input,.grid select{font-size:16px;padding:6px 7px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
