@@ -1,4 +1,4 @@
-# Chụp CCCD vào Excel
+# Khai báo lưu trú
 
 Trang web đọc mã QR trên thẻ CCCD ngay trong trình duyệt và xuất danh sách khai báo lưu trú ra file Excel đúng mẫu.
 Ảnh và thông tin khách không được gửi đi đâu.
