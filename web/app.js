@@ -234,4 +234,9 @@ $('yes').onclick = async () => { state.guests = []; state.own = null; existing =
 if (state.own) try { existing = workbook.read(bytesOf(state.own.data)); } catch { state.own = null; }
 render();
 const listsReady = loadLists().catch(e => { console.error(e); $('status').textContent = 'Không tải được danh mục tỉnh, phường/xã. Hãy tải lại trang.'; });
-if (state.draft) listsReady.then(() => review(state.draft));
+// Mở lại khách đang nhập dở. Khách đã có trong danh sách thì bỏ, trừ khi đang sửa chính khách đó.
+if (state.draft && state.draft.source !== 'edit' && state.guests.some(g => g.id && g.id === state.draft.id)) { state.draft = null; persist(); }
+if (state.draft) listsReady.then(() => {
+  review(state.draft);
+  if (state.draft.source !== 'edit') $('source').textContent = `Khách này bạn đang nhập dở từ lần trước. Không cần nữa thì bấm Bỏ. ${$('source').textContent}`;
+});
