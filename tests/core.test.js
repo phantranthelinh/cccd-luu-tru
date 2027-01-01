@@ -5,7 +5,7 @@ import { parseQr, parseOcr, agree, check, normalizeGuest, todayInBangkok } from 
 const QR = '001190001234|012345678|Trần Thị Mẫu|05031990|Nữ|Số 1, Phường Mẫu, Hà Nội|01012022';
 
 test('đọc nội dung QR thành thông tin khách', () => {
-  assert.deepEqual(parseQr(QR), { name: 'TRẦN THỊ MẪU', dob: '05/03/1990', gender: 'F - Nữ', id: '001190001234', address: 'Số 1, Phường Mẫu, Hà Nội' });
+  assert.deepEqual(parseQr(QR), { name: 'TRẦN THỊ MẪU', dob: '05/03/1990', gender: 'F - Nữ', id: '001190001234', address: 'Số 1, Phường Mẫu, Hà Nội', issued: '01012022' });
 });
 test('QR không có số CMND cũ vẫn đọc được', () => {
   assert.equal(parseQr('001090001234||Lê Văn Mẫu|05031990|Nam|Hà Nội|01012022').gender, 'M - Nam');

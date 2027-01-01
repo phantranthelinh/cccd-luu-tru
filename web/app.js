@@ -78,9 +78,28 @@ function fillWards() {
   }));
   $('ward').disabled = !p;
 }
+// Dòng báo dưới các ô địa chỉ: đang điền địa chỉ sau sáp nhập hay địa chỉ đúng như trên thẻ.
 function showPrinted(d) {
-  $('printed').textContent = !d.address ? '' : `Trên thẻ: ${d.address}. ` + (!d.suggested?.province ? 'Không nhận ra tỉnh/thành, hãy chọn tay.'
-    : !d.suggested.ward ? 'Không có phường/xã cùng tên trong danh mục mới, hãy chọn tay.' : 'Phường/xã gợi ý theo tên, hãy xem lại.');
+  const box = $('printed'), s = d.suggested || {}, title = document.createElement('b'), choices = !d.ward && s.choices || [];
+  box.replaceChildren(); box.dataset.kind = !d.address ? '' : !d.ward ? 'bad' : s.merged ? 'ok' : '';
+  if (!d.address) return;
+  title.textContent = !s.province && !d.ward ? 'Không nhận ra tỉnh/thành, hãy chọn tay.'
+    : choices.length ? 'Địa chỉ cũ này có thể thuộc một trong các xã mới sau, hãy chọn:'
+    : !d.ward ? (s.merged ? 'Địa chỉ trên thẻ là địa chỉ cũ, chưa rõ phường/xã mới, hãy chọn tay.' : 'Không có phường/xã này trong danh mục mới, hãy chọn tay.')
+    : s.merged ? '✓ Đã điền địa chỉ sau sáp nhập, không phải địa chỉ in trên thẻ.' : 'Địa chỉ trên thẻ đã là địa chỉ mới.';
+  const pick = choices.map(name => {
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = name;
+    x.onclick = () => {
+      const ward = lists.wards[lists.provinces.find(p => p.value === s.province)?.code]?.find(w => w.name === name);
+      if (!ward) return;
+      if ($('province').value !== s.province) { $('province').value = s.province; fillWards(); }
+      $('ward').value = ward.value; $('ward').dispatchEvent(new Event('input', { bubbles: true })); $('ward').focus();
+    };
+    return x;
+  });
+  const row = document.createElement('span'), card = document.createElement('span');
+  row.className = 'picks'; row.append(...pick); card.textContent = `Trên thẻ: ${d.address}`;
+  box.append(...[title.textContent && title, pick.length && row, card].filter(Boolean));
 }
 
 const SOURCE = {
@@ -155,7 +174,7 @@ function fillForm(draft) {
 // kept: những ô người dùng đã tự sửa, giữ lại khi ghép thêm mặt thứ hai.
 function review(draft, kept = {}) {
   if (draft.source !== 'edit' && !draft.ownDate) draft = { ...draft, arrive: todayInBangkok() };
-  if (draft.address && !draft.suggested) { const a = suggestAddress(draft.address, lists); draft = { ...draft, ...a, suggested: a, address: ['ocr', 'two'].includes(draft.source) && !a.province ? '' : draft.address }; }
+  if (draft.address && !draft.suggested) { const a = suggestAddress(draft.address, lists, draft.issued); draft = { ...draft, province: a.province, ward: a.ward, detail: a.detail, suggested: a, address: ['ocr', 'two'].includes(draft.source) && !a.province ? '' : draft.address }; }
   draft = { ...draft, shown: Object.fromEntries(FIELDS.map(f => [f, draft[f] || ''])), ...kept };
   state.draft = draft; persist(); render(); fillForm(draft);
   if (!desktop()) $($('thumbs').hidden ? 'review' : 'thumbs').scrollIntoView({ block: 'start' });
@@ -183,6 +202,7 @@ $('review').addEventListener('input', e => {
   const d = state.draft || { source: 'manual' };
   state.draft = { ...d, ...formValue(), ownDate: d.ownDate || e.target.id === 'arrive' };
   $('review').dataset.on = '1'; confirmed = ''; persist(); showError(e.target.id, ''); showWarnings();
+  if (['province', 'ward'].includes(e.target.id)) showPrinted(state.draft);
 });
 $('review').addEventListener('change', e => {
   if (['dob', 'arrive', 'depart'].includes(e.target.id)) e.target.value = normalizeGuest(formValue())[e.target.id]; // bàn phím số không có dấu /, gõ 05031991 cũng được

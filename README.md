@@ -9,5 +9,6 @@ Trang web đọc mã QR trên thẻ CCCD ngay trong trình duyệt và xuất da
 - Mục Google Sheet ẩn đi khi đã kết nối, chỉ hiện khi có khách chưa gửi được. Mở lại: thêm `?caidat` vào cuối đường dẫn trang.
 - Trước khi đưa trang lên: `npm run stamp`, để trình duyệt không dùng lại file cũ.
 - Cập nhật thư viện và file mẫu: `node build-vendor.mjs`.
+- Cập nhật bảng xã cũ → xã mới (`web/wards.js`): `node build-wards.mjs`. Nguồn: [vietnamadminunits](https://github.com/tranngocminhhieu/vietnamadminunits) (MIT) và [Dorabot](https://dorabot.io/dia-chi/sap-nhap/), chép từ nghị quyết của Ủy ban Thường vụ Quốc hội (CC BY 4.0).
 
 **Không đưa ảnh giấy tờ hay file có thông tin khách vào repo này.**
