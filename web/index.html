@@ -13,7 +13,7 @@
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141d33">
 <meta name="claude:search" content="Công cụ nhập danh sách khai báo lưu trú từ ảnh thẻ căn cước. Người dùng dán hoặc chụp thẻ, kiểm tra họ tên, ngày sinh, số CCCD, số phòng, địa chỉ, thêm vào danh sách rồi tải file Excel. Giao diện trắng và xanh navy, khung nhập bên trái, danh sách bên phải. Tên khác: quét CCCD, nhập khách lưu trú.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0f0df3f5">
+<link rel="stylesheet" href="style.css?v=91ccae28">
 <script type="importmap">{"imports":{"./address.js":"./address.js?v=4dbd151e","./core.js":"./core.js?v=eb102798","./image.js":"./image.js?v=43085b80","./lock.js":"./lock.js?v=9103b944","./pair.js":"./pair.js?v=1805b18e","./sheet.js":"./sheet.js?v=4f6068ea","./workbook.js":"./workbook.js?v=ffff1a5c"}}</script>
 </head>
 <body data-locked>
@@ -93,7 +93,7 @@
     <button id="act" type="button" hidden></button>
     <p id="empty">Khách bạn thêm sẽ hiện ở đây. Đủ khách rồi thì bấm Tải file Excel.</p>
     <ol id="guests"></ol>
-    <div class="foot">
+    <div class="foot" id="sheetbox" hidden>
       <p>Ghi vào Google Sheet</p>
       <p id="sheettext" role="status"></p>
       <div class="row"><button id="resend" type="button" hidden>Gửi lại</button></div>
@@ -134,6 +134,6 @@
 </main>
 <script src="vendor/fflate.js"></script>
 <script src="vendor/zxing.js"></script>
-<script type="module" src="app.js?v=6590728b"></script>
+<script type="module" src="app.js?v=c6a50c79"></script>
 </body>
 </html>
