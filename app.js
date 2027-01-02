@@ -275,7 +275,7 @@ async function readText(c) {
 }
 
 async function readQr(c) {
-  const text = await findQr(grayOf(c), await loadZxing(), t => !!parseQr(t), { onBlur: () => say('status', 'Chưa thấy mã QR, đang làm nét ảnh…', 'busy') });
+  const text = await findQr(grayOf(c), await loadZxing(), t => !!parseQr(t));
   return text && { ...parseQr(text), source: 'qr' };
 }
 async function readCard(item) {
